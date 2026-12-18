@@ -1,0 +1,29 @@
+name: Publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar o código
+        run: for f in site/*.js site/conceitos/*.js; do node --check "$f"; done
+      - name: Marcar a versão, para o browser não usar ficheiros antigos
+        run: sed -i -E "s/(src|href)=\"([a-z/-]+\.(js|css))\"/\1=\"\2?v=${GITHUB_SHA::8}\"/g" site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: pages
+        uses: actions/deploy-pages@v4
