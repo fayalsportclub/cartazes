@@ -16,6 +16,8 @@ const texto = (v: unknown, max: number, min = 0) => { const s = typeof v === "st
 const uuid = (v: unknown) => { const s = String(v ?? ""); if (!/^[0-9a-f-]{36}$/i.test(s)) throw new Erro(400, "Dados inválidos."); return s; };
 const hash = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const codigo = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+// Até aqui foram testes: estes usos não marcam conceitos como usados (igual em site/app.js).
+const CONTA_DESDE = "2026-12-25";
 // deno-lint-ignore no-explicit-any
 type Eu = any;
 
@@ -80,12 +82,13 @@ const PUBLICAS: Record<string, (c: Eu) => Promise<unknown>> = {
 const ACOES: Record<string, { admin?: boolean; f: (eu: Eu, c: Eu) => Promise<unknown> }> = {
   estado: { f: async (eu, c) => {
     if (c.entrada) await sql`update cartazes.utilizadores set ultima_entrada = now() where id = ${eu.id}`;
-    const [apagados, gostos, usos, config] = await Promise.all([
+    const [apagados, gostos, usos, config, aprovados] = await Promise.all([
       sql`select conceito, motivo, to_char(em, 'YYYY-MM-DD') em from cartazes.apagados`,
       sql`select conceito from cartazes.gostos where utilizador = ${eu.id}`,
-      sql`select distinct conceito, to_char(data, 'YYYY-MM-DD') || ' ' || descricao as jogo from cartazes.usos where tipo = 'jogo' order by 2`,
-      sql`select chave, valor from cartazes.config`]);
-    return { eu: { id: eu.id, nome: eu.nome, username: eu.username, papel: eu.papel }, apagados, gostos: gostos.map((g) => g.conceito), usos, config: Object.fromEntries(config.map((x) => [x.chave, x.valor])) };
+      sql`select distinct conceito, to_char(data, 'YYYY-MM-DD') || ' ' || descricao as jogo from cartazes.usos where tipo = 'jogo' and (em at time zone 'Atlantic/Azores')::date >= ${CONTA_DESDE}::date order by 2`,
+      sql`select chave, valor from cartazes.config`,
+      sql`select conceito from cartazes.aprovados`]);
+    return { eu: { id: eu.id, nome: eu.nome, username: eu.username, papel: eu.papel }, apagados, gostos: gostos.map((g) => g.conceito), aprovados: aprovados.map((a) => a.conceito), usos, config: Object.fromEntries(config.map((x) => [x.chave, x.valor])) };
   } },
   gosto: { f: async (eu, c) => {
     const k = texto(c.conceito, 60, 1);
@@ -101,6 +104,7 @@ const ACOES: Record<string, { admin?: boolean; f: (eu: Eu, c: Eu) => Promise<unk
     return {};
   } },
   apagar: { admin: true, f: async (eu, c) => { await sql`insert into cartazes.apagados (conceito, motivo, por) values (${texto(c.conceito, 60, 1)}, ${texto(c.motivo, 200, 1)}, ${eu.id}) on conflict (conceito) do update set motivo = excluded.motivo, por = excluded.por, em = now()`; return {}; } },
+  aprovar: { admin: true, f: async (eu, c) => { await sql`insert into cartazes.aprovados (conceito, por) values (${texto(c.conceito, 60, 1)}, ${eu.id}) on conflict do nothing`; return {}; } },
   recuperar: { admin: true, f: async (_, c) => { await sql`delete from cartazes.apagados where conceito = ${texto(c.conceito, 60, 1)}`; return {}; } },
   orientacoes: { admin: true, f: async (eu, c) => { await registarConfig(eu, "orientacoes", texto(c.valor, 4000)); return {}; } },
   layout: { admin: true, f: async (eu, c) => { await registarConfig(eu, "layout_aniversario", texto(c.valor, 60)); return {}; } },

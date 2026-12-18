@@ -1,10 +1,13 @@
 {
   const $ = i => document.getElementById(i);
   const CHAVE = 'fsc-cartazes-v1';
-  const CLUBES = { 'FC Flamengos': 'Campo do Vale', 'Vitória FC': 'Campo do Vitória', 'Angústias Atlético Clube': '', 'GD Cedrense': '', 'GD Salão': '' };
+  const CLUBES = { 'FC Flamengos': 'Campo do Vale', 'Vitória FC': 'Campo do Vitória', 'Angústias Atlético Clube': '', 'GD Cedrense': '', 'GD Salão': '', 'FC da Madalena': 'Municipal da Madalena', 'CD Lajense': '', 'Boavista SC (São Mateus)': '', 'Prainha FC': '' };
   const MOTIVOS = ['Não tem graça', 'É confuso', 'É feio', 'Não é o Fayal'];
   const ESCALOES = ['Seniores masculinos', 'Seniores femininos', 'Juniores', 'Juvenis', 'Iniciados', 'Infantis', 'Benjamins', 'Traquinas', 'Petizes'];
   const CASA = 'Estádio da Alagoa';
+  const CONTA_DESDE = '2026-12-25'; // até aqui foram testes: não marca conceitos como usados (igual na função "cartazes")
+  const PICO = /\b(pico|madalena|laje(s|nse)|sao roque|santo amaro|prainha|sao mateus|candelaria|piedade|ribeirense|boavista (sc|sport)|vitoria (fc|futebol clube))\b|campo do vitoria|^vitoria$/;
+  const FORA_DO_PICO = /pico da pedra|lajes das flores|guimaraes|setubal|praia da vitoria|graciosa/;
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const proximoDomingo = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return iso(d); };
 
@@ -24,8 +27,17 @@
   const aniv = () => E.modo === 'aniv';
   if (E.dados.data < iso(new Date())) E.dados.data = proximoDomingo();
   const ficha = id => E.banco[id] ||= {};
-  const vivos = () => FSC.conceitos.filter(k => !ficha(k.id).apagado);
-  const serve = k => !k.soSeniores || E.dados.escalao.startsWith('Seniores');
+  /* Conceitos da atualização semanal trazem proposta: 'AAAA-MM-DD' e só contam depois de aprovados.
+     Com substitui: 'id', tiram esse conceito do banco se ele já tiver sido usado. */
+  const aprovado = k => !ficha(k.id).apagado && (!k.proposta || ficha(k.id).aprovado);
+  const substituido = k => !!ficha(k.id).usos?.length && FSC.conceitos.some(n => n.substitui === k.id && aprovado(n));
+  const vivos = () => FSC.conceitos.filter(k => aprovado(k) && !substituido(k));
+  const porAprovar = () => FSC.conceitos.filter(k => k.proposta && !ficha(k.id).aprovado && !ficha(k.id).apagado);
+  const noPico = d => {
+    if (d.casa) return false; if (typeof d.pico === 'boolean') return d.pico;
+    const s = [d.campo, d.adversario].map(x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()); return s.some(x => PICO.test(x)) && !s.some(x => FORA_DO_PICO.test(x));
+  };
+  const serve = k => (!k.soSeniores || E.dados.escalao.startsWith('Seniores')) && (!k.soPico || noPico(E.jogo));
   const con = id => [...FSC.conceitos, ...FSC.aniversarios].find(k => k.id === id);
 
   const enviar = async (acao, dados) => { try { await Sessao.pedir(acao, dados); return true; } catch (e) { if (e.estado !== 401) avisar(e.message); return false; } };
@@ -39,8 +51,11 @@
     }
     const antes = new Set(E.propostas.map(p => p.id));
     const peso = k => (ficha(k.id).usos?.length ? 4 + ficha(k.id).usos.length : 0) + (antes.has(k.id) ? 2 : 0) - (ficha(k.id).gosto ? .3 : 0) + Math.random();
-    E.propostas = vivos().filter(serve).map(k => [peso(k), k]).sort((a, b) => a[0] - b[0]).slice(0, 3)
-      .map(([, k]) => ({ id: k.id, v: Math.random() < .5 ? 0 : 1, n: Math.floor(Math.random() * 3), texto: null }));
+    const ord = vivos().filter(serve).map(k => [peso(k), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    // no Pico, primeiro duas propostas da ilha; depois vai alternando, para não repetir
+    const ilha = ord.filter(k => k.soPico).slice(0, [...antes].some(i => con(i)?.soPico) ? 1 : 2);
+    E.propostas = [...ilha, ...ord.filter(k => !k.soPico), ...ord.filter(k => k.soPico && !ilha.includes(k))].slice(0, 3)
+      .map(k => ({ id: k.id, v: Math.random() < .5 ? 0 : 1, n: Math.floor(Math.random() * 3), texto: null }));
     E.sel = 0; $('aviso').textContent = ''; montar();
   }
   const fraseDe = p => p.texto ?? FSC.frases(con(p.id), E.dados)[p.n % 3];
@@ -105,22 +120,25 @@
     garantirEscalao(E.jogo.escalao);
     for (const k of ['adversario', 'competicao', 'data', 'hora', 'campo']) $(k).value = E.dados[k];
     $('escalao').value = E.dados.escalao;
-    document.querySelectorAll('[data-casa]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.casa === '1') === E.dados.casa));
+    document.querySelectorAll('[data-casa]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.casa === '1') === E.dados.casa)); mostrarPico();
   }
-  const mudou = () => { guarda.gravar(); desenhar(); };
+  const mostrarPico = () => { $('linha-pico').hidden = E.jogo.casa; $('no-pico').checked = noPico(E.jogo); };
+  const mudou = antes => { guarda.gravar(); mostrarPico(); (antes !== undefined && antes !== noPico(E.jogo)) ? propor() : desenhar(); };
   const campoAuto = () => E.dados.casa ? CASA : CLUBES[E.dados.adversario] || '';
   for (const k of ['adversario', 'competicao', 'data', 'hora', 'campo']) $(k).addEventListener('input', e => {
+    const pico = noPico(E.jogo); if (k === 'adversario' || k === 'campo') delete E.jogo.pico;
     const auto = campoAuto(), livre = !E.dados.campo || E.dados.campo === auto;
     if ((k === 'data' || k === 'hora') && !e.target.value) return;
     E.dados[k] = e.target.value.trimStart(); if (k === 'adversario') E.dados.referencia = ''; // deixou de ser o jogo que veio da FSC Digital
     if (k === 'adversario') { $('adversario').removeAttribute('aria-invalid'); $('erro-adv').hidden = true; if (!E.dados.casa && livre) { E.dados.campo = campoAuto(); $('campo').value = E.dados.campo; } }
-    mudou();
+    mudou(pico);
   });
   $('escalao').onchange = e => { E.dados.escalao = e.target.value; guarda.gravar(); E.propostas.every(p => serve(con(p.id))) ? desenhar() : propor(); };
   document.querySelectorAll('[data-casa]').forEach(b => b.onclick = () => {
     const c = b.dataset.casa === '1'; if (c === E.dados.casa) return;
-    E.dados.casa = c; E.dados.campo = campoAuto(); mostrarDados(); mudou();
+    const pico = noPico(E.jogo); delete E.jogo.pico; E.dados.casa = c; E.dados.campo = campoAuto(); mostrarDados(); mudou(pico);
   });
+  $('no-pico').onchange = e => { const pico = noPico(E.jogo); E.jogo.pico = e.target.checked; mudou(pico); };
   $('ficha').onsubmit = e => e.preventDefault();
   for (const [id, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(id).addEventListener('input', e => {
     if (k === 'data' && !e.target.value) return; E.aniv[k] = e.target.value.trimStart(); if (k === 'nome') E.aniv.referencia = ''; $('nome').removeAttribute('aria-invalid'); $('erro-nome').hidden = true; desenhar();
@@ -219,6 +237,8 @@
     if (!aniv() && !E.dados.adversario.trim()) { $('adversario').setAttribute('aria-invalid', 'true'); $('erro-adv').hidden = false; $('adversario').focus(); return true; }
     return false;
   };
+  const contaUso = () => iso(new Date()) >= CONTA_DESDE;
+  const marcarUso = (id, d) => { if (!contaUso()) return; const f = ficha(id), j = `${d.data} ${d.adversario}`; f.usos ||= []; if (!f.usos.includes(j)) f.usos.push(j); };
   $('descarregar').onclick = async () => {
     if (falta()) return;
     const p = E.propostas[E.sel], b = $('descarregar'); b.disabled = true; $('aviso').textContent = 'A preparar o PNG…';
@@ -229,8 +249,8 @@
       if (transf) await transf.save({ filename: nome, data: blob });
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
       if (aniv()) { enviar('uso', { conceito: p.id, tipo: 'aniversario', data: E.aniv.data, formato: E.formato }); $('aviso').textContent = 'Cartaz descarregado.'; b.disabled = false; return; }
-      const f = ficha(p.id), jogo = `${E.dados.data} ${E.dados.adversario}`; f.usos ||= []; if (!f.usos.includes(jogo)) f.usos.push(jogo); enviar('uso', { conceito: p.id, tipo: 'jogo', data: E.dados.data, descricao: E.dados.adversario, formato: E.formato });
-      $('aviso').textContent = `Cartaz descarregado. ${con(p.id).nome} fica marcado como usado.`;
+      marcarUso(p.id, E.dados); enviar('uso', { conceito: p.id, tipo: 'jogo', data: E.dados.data, descricao: E.dados.adversario, formato: E.formato });
+      $('aviso').textContent = contaUso() ? `Cartaz descarregado. ${con(p.id).nome} fica marcado como usado.` : 'Cartaz descarregado.';
     } catch { $('aviso').textContent = 'O PNG não foi guardado. Carrega outra vez em Descarregar PNG.'; }
     b.disabled = false;
   };
@@ -249,12 +269,26 @@
   $('ir-criar').onclick = () => ver('criar'); $('ir-aniv').onclick = () => ver('aniv'); $('ir-conceitos').onclick = () => ver('conceitos');
   const el = (tag, o = {}, ...f) => { const e = Object.assign(document.createElement(tag), o); e.append(...f); return e; };
   const dataCurta = s => { const t = FSC.data(s.slice(0, 10)); return `${t.num} ${t.mes.slice(0, 3)}, ${s.slice(11)}`; };
+  /* Os conceitos do Pico mostram-se sempre com um jogo no Pico. */
+  const exemplo = k => k.soPico && !noPico(E.dados) ? { ...E.dados, casa: false, adversario: 'FC da Madalena', campo: 'Municipal da Madalena' } : E.dados;
+  const amostra = (k, i) => { const c = el('canvas'); FSC.render(c, k, { dados: exemplo(k), foto: E.foto, simbolo: E.simbolo, variante: i, formato: 'post', escala: .6 }); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Exemplo do cartaz ${k.nome}`); return c; };
+  const contarNovos = () => { const n = admin() ? porAprovar().length : 0; $('conceitos-novos').textContent = n ? ` (${n})` : ''; return n; };
+  function listarNovos() {
+    $('zona-novos').hidden = !contarNovos(); if ($('zona-novos').hidden) return $('novos').replaceChildren();
+    $('novos').replaceChildren(...porAprovar().map(k => {
+      const sim = el('button', { type: 'button', className: 'forte', textContent: 'Aprovar' }), nao = el('button', { type: 'button', className: 'leve apagar', textContent: 'Recusar' }), acoes = el('div', { className: 'linha' }, sim, nao);
+      sim.setAttribute('aria-label', `Aprovar ${k.nome}`); nao.setAttribute('aria-label', `Recusar ${k.nome}`);
+      sim.onclick = async () => { sim.disabled = true; if (await enviar('aprovar', { conceito: k.id })) { ficha(k.id).aprovado = true; listar(); } else sim.disabled = false; };
+      nao.onclick = () => { const m = motivo(k, () => { m.replaceWith(acoes); nao.focus(); }, 'Recusar conceito'); acoes.replaceWith(m); m.querySelector('input').focus(); };
+      const v = con(k.substitui); return el('article', { className: 'con' }, amostra(k, 0), el('h3', { textContent: k.nome }), el('p', { textContent: k.resumo }), ...(v ? [el('p', { className: 'uso', textContent: `Substitui: ${v.nome}, já usado` })] : []), acoes);
+    }));
+  }
   function listar() {
+    listarNovos(); const trocados = FSC.conceitos.filter(k => aprovado(k) && substituido(k)); $('substituidos').hidden = !trocados.length; $('substituidos').textContent = 'Já usados e substituídos: ' + trocados.map(k => k.nome).join(', ') + '.';
     const v = vivos(), livres = v.filter(k => !ficha(k.id).usos?.length).length;
-    $('contagem').textContent = `${v.length} ${v.length === 1 ? 'conceito' : 'conceitos'}, ${livres} por usar.${livres <= 3 ? ' Está na altura de criar mais.' : ''}`;
+    $('contagem').textContent = `${v.length} ${v.length === 1 ? 'conceito' : 'conceitos'}, ${livres} por usar.`;
     $('lista').replaceChildren(...v.map((k, i) => {
-      const f = ficha(k.id), c = el('canvas'); FSC.render(c, k, { dados: E.dados, foto: E.foto, simbolo: E.simbolo, variante: i, formato: 'post', escala: .6 });
-      c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Exemplo do cartaz ${k.nome}`);
+      const f = ficha(k.id), c = amostra(k, i);
       const acoes = el('div', { className: 'linha' });
       const g = el('button', { type: 'button', className: 'leve gosto', textContent: 'Mais assim' }); g.setAttribute('aria-pressed', !!f.gosto);
       g.onclick = async () => { if (!await enviar('gosto', { conceito: k.id, ligar: !f.gosto })) return; f.gosto = !f.gosto; g.setAttribute('aria-pressed', f.gosto); };
@@ -271,10 +305,10 @@
       return el('li', {}, el('div', {}, el('strong', { textContent: k.nome }), el('p', { className: 'dica', textContent: 'Motivo: ' + ficha(k.id).apagado.motivo })), b);
     }));
   }
-  function motivo(k, fechar) {
+  function motivo(k, fechar, verbo = 'Apagar conceito') {
     const s = el('fieldset', { className: 'motivo' }, el('legend', { textContent: 'Porque é que não serve?' }));
     const outro = el('input', { placeholder: 'Escreve o motivo', maxLength: 200 }); outro.hidden = true; outro.setAttribute('aria-label', 'Motivo');
-    const ok = el('button', { type: 'button', className: 'perigo', textContent: 'Apagar conceito', disabled: true }); let m = '';
+    const ok = el('button', { type: 'button', className: 'perigo', textContent: verbo, disabled: true }); let m = '';
     const rever = () => ok.disabled = !(m === 'outro' ? outro.value.trim() : m);
     for (const x of [...MOTIVOS, 'outro']) { const r = el('input', { type: 'radio', name: 'm-' + k.id }); r.onchange = () => { m = x; outro.hidden = x !== 'outro'; if (x === 'outro') outro.focus(); rever(); }; s.append(el('label', {}, r, x === 'outro' ? 'Outro motivo' : x)); }
     outro.oninput = rever;
@@ -299,15 +333,15 @@
     },
     pintar: (c, a, escala) => FSC.render(c, con(a.conceito), { dados: a.dados, foto: a.foto, simbolo: E.simbolo, frase: a.frase, variante: a.variante, formato: a.formato, escala }),
     usado(a) {
-      if (a.tipo === 'jogo') { const f = ficha(a.conceito), j = `${a.dados.data} ${a.dados.adversario}`; f.usos ||= []; if (!f.usos.includes(j)) f.usos.push(j); }
+      if (a.tipo === 'jogo') marcarUso(a.conceito, a.dados);
       enviar('uso', { conceito: a.conceito, tipo: a.tipo, data: a.dados.data, descricao: a.tipo === 'jogo' ? a.dados.adversario : '', formato: a.formato });
     },
-    jogo(d) { E.jogo = { ...E.jogo, campo: '', ...d }; if (!E.jogo.campo) E.jogo.campo = E.jogo.casa ? CASA : CLUBES[E.jogo.adversario] || ''; ver('criar'); mostrarDados(); guarda.gravar(); E.propostas = []; propor(); },
+    jogo(d) { E.jogo = { ...E.jogo, campo: '', pico: undefined, ...d }; if (!E.jogo.campo) E.jogo.campo = E.jogo.casa ? CASA : CLUBES[E.jogo.adversario] || ''; ver('criar'); mostrarDados(); guarda.gravar(); E.propostas = []; propor(); },
     aniversario(d) { Object.assign(E.aniv, d); for (const [i, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(i).value = E.aniv[k]; if (E.fotos.aniv) $('tirar').click(); $('erro-nome').hidden = true; desenhar(); },
     async arrancar(e) {
       E.eu = e.eu; E.banco = {}; E.orientacoes = e.config.orientacoes || ''; E.layout = e.config.layout_aniversario || null; $('orientacoes').value = E.orientacoes;
-      for (const x of e.apagados) ficha(x.conceito).apagado = { motivo: x.motivo }; for (const g of e.gostos) ficha(g).gosto = true; for (const u of e.usos) (ficha(u.conceito).usos ||= []).push(u.jogo);
-      await pronto; E.propostas = []; ver('criar');
+      for (const x of e.apagados) ficha(x.conceito).apagado = { motivo: x.motivo }; for (const a of e.aprovados || []) ficha(a).aprovado = true; for (const g of e.gostos) ficha(g).gosto = true; for (const u of e.usos) (ficha(u.conceito).usos ||= []).push(u.jogo);
+      contarNovos(); await pronto; E.propostas = []; ver('criar');
     }
   };
 }

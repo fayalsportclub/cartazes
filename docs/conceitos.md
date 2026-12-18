@@ -1,0 +1,33 @@
+# Conceitos de cartaz: regras e atualização semanal
+
+## O que é um conceito
+Um ficheiro em `site/conceitos/<id>.js`, carregado em `site/index.html` **antes** de `aniversarios.js`, registado com:
+
+`FSC.conceito({ id, nome, resumo, casa: [3 frases], fora: [3 frases], desenhar(c, p) })`
+
+| Campo opcional | Efeito |
+|---|---|
+| `proposta: 'AAAA-MM-DD'` | Fica em «Por aprovar»; só entra nas propostas depois de um administrador aprovar |
+| `substitui: '<id>'` | Quando aprovado, tira do banco esse conceito, se já tiver sido usado |
+| `soPico: true` | Só é proposto em jogos no Pico |
+| `soSeniores: true` | Só é proposto para seniores |
+
+Os ficheiros antigos **não se apagam**: há cartazes enviados que dependem deles.
+
+## Regras gráficas e de texto
+- Verde e branco dominam. Sem verde-lima. Rosa nunca como cor principal. Dourado e vermelho só em apontamentos.
+- Símbolo oficial sempre visível. Escalão, prova, data, hora, campo e as duas equipas também.
+- Duas versões de cor (`p.v % 2`). Funciona com fotografia, com recorte sem fundo e sem foto, em 4:5 e 9:16. No 9:16 nada de importante fora de `p.topo` a `p.base`.
+- Português de Portugal, a tratar por tu. Sem piadas sobre o adversário, sem marcas nem personagens conhecidas, sem brincar com regras de segurança, e próprio para escalões de crianças.
+- `{dia}` dá «sábado» ou «quarta-feira»: a frase tem de servir nos dois géneros.
+- Cada conceito parte de um objeto ou formato reconhecível à primeira vista. Evitar repetir a piada do sofá e ideias de telemóvel, que já abundam.
+
+## Quando um conceito conta como usado
+Descarregar ou enviar um cartaz de jogo marca o conceito como usado, a partir de 25 de dezembro de 2026. Os usos anteriores foram testes e não contam (`CONTA_DESDE` em `site/app.js` e na função `cartazes`).
+
+## Todas as semanas
+1. Ler `cartazes.usos` (só `tipo = 'jogo'` e desde 2026-12-25), `apagados` (com motivo), `gostos`, `aprovados` e `config.orientacoes`.
+2. Criar um substituto para cada conceito usado que ainda não o tenha. Um conceito do Pico substitui-se por outro do Pico. No mínimo 3 conceitos novos por semana e no máximo 6: cerca de dois terços na linha do que agrada e um terço arriscado.
+3. Não criar mais se já houver 6 por aprovar.
+4. Manter pelo menos 12 conceitos ativos que sirvam a qualquer escalão, sem contar com os do Pico.
+5. Rever com `ferramentas/ver-conceitos.py` (post e story, `0f,1r,0n,1f`, e nomes longos) e só depois publicar.

@@ -128,7 +128,7 @@
   }
   const Cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
   function campoCurto(s) {
-    return String(s || '').replace(/^(estádio|campo|complexo desportivo|parque desportivo|municipal|pavilhão)\s+(municipal\s+)?(de |do |da |dos |das )?/i, '').trim() || 'Campo';
+    return String(s || '').replace(/^(estádio|campo de jogos|campo|complexo desportivo|parque desportivo|municipal|pavilhão)\s+(municipal\s+)?(de |do |da |dos |das )?/i, '').trim() || 'Campo';
   }
   const escalao = d => d.escalao || (d.equipa === 'f' ? 'Seniores femininos' : 'Seniores masculinos');
   function frases(k, d) { return (d.casa ? k.casa : k.fora).map(f => preencher(f, d)); }

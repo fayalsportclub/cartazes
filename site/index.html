@@ -50,7 +50,7 @@
   <nav aria-label="Secções">
     <button type="button" id="ir-criar" aria-current="page">Jogos</button>
     <button type="button" id="ir-aniv">Aniversários</button>
-    <button type="button" id="ir-conceitos">Conceitos</button>
+    <button type="button" id="ir-conceitos">Conceitos<span id="conceitos-novos"></span></button>
   </nav>
   <div class="conta">
     <button type="button" id="conta" aria-haspopup="true" aria-expanded="false"></button>
@@ -118,6 +118,7 @@
     </div>
     <label for="campo">Campo</label>
     <input id="campo" list="campos" autocomplete="off">
+    <label class="interruptor" id="linha-pico" hidden><input type="checkbox" id="no-pico" role="switch"><i></i><span>O jogo é no Pico</span></label>
     </div>
 
     <h2>A foto</h2>
@@ -150,7 +151,9 @@
     <div class="orientar so-admin"><label for="orientacoes">Orientações para os próximos conceitos</label>
       <textarea id="orientacoes" rows="3" placeholder="Ex.: menos telemóveis, mais coisas do Faial"></textarea></div>
   </div>
+  <section id="zona-novos" hidden><h2>Por aprovar</h2><p class="dica">Conceitos novos da semana. Só entram nas propostas depois de aprovados.</p><div id="novos" class="lista"></div></section>
   <div id="lista" class="lista"></div>
+  <p id="substituidos" class="dica" hidden></p>
   <section id="zona-apagados" hidden><h2>Apagados</h2><ul id="apagados"></ul></section>
 </main>
 
@@ -212,6 +215,16 @@
 <script src="conceitos/encomenda.js"></script>
 <script src="conceitos/talao.js"></script>
 <script src="conceitos/chamada.js"></script>
+<script src="conceitos/vende-se.js"></script>
+<script src="conceitos/previsao.js"></script>
+<script src="conceitos/placa.js"></script>
+<script src="conceitos/jornal.js"></script>
+<script src="conceitos/sopa-de-letras.js"></script>
+<script src="conceitos/teste-visao.js"></script>
+<script src="conceitos/manual.js"></script>
+<script src="conceitos/pico-barco.js"></script>
+<script src="conceitos/pico-montanha.js"></script>
+<script src="conceitos/pico-vigia.js"></script>
 <script src="conceitos/aniversarios.js"></script>
 <script src="sessao.js"></script>
 <script src="app.js"></script>
