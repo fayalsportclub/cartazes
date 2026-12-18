@@ -1,0 +1,159 @@
+// Ligação Cartazes <-> FSC Digital. Dois tipos de acesso, nunca misturados:
+//  1) servidor da FSC Digital, com x-api-key: GET /estado, GET /cartazes, POST /cartazes/{id}/publicado, POST /aniversarios
+//  2) utilizadores da app, com a sua sessão: POST / com { acao }
+// Especificação: docs/api-fsc-digital.md
+import { createClient } from "npm:@supabase/supabase-js@2";
+import postgres from "npm:postgres@3.4.7";
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
+const pasta = sb.storage.from("cartazes");
+
+const CAB = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+class Erro extends Error { constructor(public estado: number, m: string) { super(m); } }
+const resp = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: CAB });
+const texto = (v: unknown, max: number, min = 0) => { const s = typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : ""; if (s.length < min || s.length > max) throw new Erro(400, "Dados inválidos."); return s; };
+const uuid = (v: unknown) => { const s = String(v ?? ""); if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) throw new Erro(404, "Cartaz não encontrado."); return s; };
+const hash = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const link = (v: unknown) => { const s = texto(v ?? "", 500); if (s && !/^https:\/\//.test(s)) throw new Erro(400, "O url tem de começar por https://"); return s || null; };
+// deno-lint-ignore no-explicit-any
+type Obj = any;
+
+async function imagens(ids: string[], segundos: number): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  const { data, error } = await pasta.createSignedUrls(ids.map((i) => i + ".jpg"), segundos);
+  if (error) throw error;
+  return Object.fromEntries(data.filter((d) => d.signedUrl).map((d) => [String(d.path).replace(/\.jpg$/, ""), d.signedUrl]));
+}
+
+// ---------- 1) servidor da FSC Digital ----------
+async function externo(req: Request, caminho: string): Promise<Response> {
+  const chave = req.headers.get("x-api-key") ?? "";
+  const [k] = chave.length >= 30 ? await sql`update cartazes.chaves set ultimo_uso = now() where hash = ${await hash(chave)} returning id` : [];
+  if (!k) throw new Erro(401, "Chave inválida.");
+  const url = new URL(req.url);
+
+  if (req.method === "GET" && caminho === "/estado") {
+    const [n] = await sql`select (select count(*)::int from cartazes.envios where estado = 'pronto') prontos, (select count(*)::int from cartazes.aniversarios) aniversarios`;
+    return resp({ ok: true, ...n });
+  }
+  if (req.method === "GET" && caminho === "/cartazes") {
+    const estado = url.searchParams.get("estado") ?? "pronto", jogo = url.searchParams.get("jogoId");
+    if (!["pronto", "publicado"].includes(estado)) throw new Erro(400, "O estado tem de ser pronto ou publicado.");
+    const l = await sql`select id, tipo, estado, formato, referencia, titulo, legenda, dados, to_char(data, 'YYYY-MM-DD') as data, em, ligacao from cartazes.envios
+      where estado = ${estado} ${jogo ? sql`and tipo = 'jogo' and referencia = ${jogo}` : sql``} order by em ${estado === "publicado" ? sql`desc` : sql`asc`} limit 100`;
+    const im = await imagens(l.map((c) => c.id), 86400), ate = new Date(Date.now() + 86400e3).toISOString();
+    return resp({ cartazes: l.filter((c) => im[c.id]).map((c) => ({
+      id: c.id, tipo: c.tipo, estado: c.estado, formato: c.formato, jogoId: c.tipo === "jogo" ? c.referencia : null, titulo: c.titulo, legenda: c.legenda, data: c.data,
+      ...(c.tipo === "jogo" ? { jogo: c.dados } : {}), imagem: { url: im[c.id], expiraEm: ate, tipo: "image/jpeg", largura: 1440, altura: c.formato === "story" ? 2560 : 1800 }, criadoEm: c.em, publicacaoUrl: c.ligacao })) });
+  }
+  const pub = /^\/cartazes\/([^/]+)\/publicado$/.exec(caminho);
+  if (req.method === "POST" && pub) {
+    const c = await req.json().catch(() => ({})), id = uuid(pub[1]);
+    const [u] = await sql`update cartazes.envios set estado = 'publicado', ligacao = coalesce(${link(c?.url)}, ligacao), mudado_em = now() where id = ${id} and estado in ('pronto','publicado') returning id`;
+    if (!u) throw new Erro(409, "Este cartaz não existe ou já foi retirado.");
+    return resp({ ok: true });
+  }
+  if (req.method === "POST" && caminho === "/aniversarios") {
+    const c = await req.json().catch(() => null);
+    if (!Array.isArray(c) || c.length > 1000) throw new Erro(400, "Envia uma lista com 1000 pessoas no máximo.");
+    const r = { guardados: 0, retirados: 0, erros: [] as Obj[] };
+    for (const p of c) {
+      const ref = String(p?.jogadorId ?? "").trim();
+      try {
+        if (!ref || ref.length > 80) throw new Erro(400, "jogadorId em falta");
+        if (p.ativo === false) { r.retirados += (await sql`delete from cartazes.aniversarios where referencia = ${ref}`).count; continue; }
+        const dia = Number(p.dia), mes = Number(p.mes), max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mes - 1];
+        if (!Number.isInteger(dia) || !Number.isInteger(mes) || !max || dia < 1 || dia > max) throw new Erro(400, "dia ou mes inválido");
+        const nome = String(p.nome ?? "").trim(), papel = String(p.escalao ?? "").trim().slice(0, 60);
+        if (nome.length < 2 || nome.length > 80) throw new Erro(400, "nome inválido");
+        await sql`insert into cartazes.aniversarios (referencia, nome, papel, dia, mes) values (${ref}, ${nome}, ${papel}, ${dia}, ${mes}) on conflict (referencia) do update set nome = excluded.nome, papel = excluded.papel, dia = excluded.dia, mes = excluded.mes, mudado_em = now()`;
+        r.guardados++;
+      } catch (e) { if (!(e instanceof Erro)) throw e; r.erros.push({ jogadorId: ref || null, erro: e.message }); }
+    }
+    return resp(r);
+  }
+  throw new Erro(404, "Endereço desconhecido.");
+}
+
+// ---------- 2) utilizadores da app ----------
+async function quem(req: Request): Promise<Obj> {
+  const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!jwt) throw new Erro(401, "Entra outra vez.");
+  const { data, error } = await sb.auth.getUser(jwt);
+  if (error || !data.user) throw new Erro(401, "Entra outra vez.");
+  const [u] = await sql`select id, nome, papel, ativo from cartazes.utilizadores where auth_id = ${data.user.id}`;
+  if (!u) throw new Erro(403, "Esta conta não tem acesso aos cartazes.");
+  if (!u.ativo) throw new Erro(403, "A tua conta está suspensa. Fala com o administrador.");
+  return u;
+}
+async function limpar() { // imagens com mais de 90 dias e envios que ficaram a meio
+  const l = await sql`delete from cartazes.envios where em < now() - interval '90 days' or (estado = 'a_enviar' and em < now() - interval '1 day') returning id`;
+  if (l.length) await pasta.remove(l.map((x) => x.id + ".jpg"));
+}
+
+const ACOES: Record<string, { admin?: boolean; f: (eu: Obj, c: Obj) => Promise<unknown> }> = {
+  envio_criar: { f: async (eu, c) => {
+    const tipo = c.tipo === "aniversario" ? "aniversario" : "jogo", data = texto(c.data, 10, 10);
+    if (!/^\d{4}-\d\d-\d\d$/.test(data)) throw new Erro(400, "Dados inválidos.");
+    const d = c.dados ?? {}, dados = tipo === "jogo" ? { escalao: texto(d.escalao, 60), prova: texto(d.prova, 80), adversario: texto(d.adversario, 80, 1), data, hora: texto(d.hora, 5), campo: texto(d.campo, 80), emCasa: !!d.emCasa } : {};
+    await limpar();
+    const [e] = await sql`insert into cartazes.envios (tipo, conceito, formato, referencia, titulo, legenda, dados, data, por) values (${tipo}, ${texto(c.conceito, 60, 1)}, ${c.formato === "story" ? "story" : "post"}, ${texto(c.referencia ?? "", 80) || null}, ${texto(c.titulo, 160, 1)}, ${texto(c.legenda, 2200)}, ${sql.json(dados)}, ${data}, ${eu.id}) returning id`;
+    const { data: s, error } = await pasta.createSignedUploadUrl(e.id + ".jpg");
+    if (error) throw error;
+    return { id: e.id, caminho: s.path, token: s.token };
+  } },
+  envio_concluir: { f: async (eu, c) => {
+    const id = uuid(c.id), { data } = await pasta.exists(id + ".jpg");
+    if (!data) throw new Erro(400, "A imagem não chegou ao servidor. Tenta outra vez.");
+    const admin = eu.papel === "admin";
+    const [e] = await sql`update cartazes.envios set estado = ${admin ? "pronto" : "por_aprovar"}, aprovado_por = ${admin ? eu.id : null}, mudado_em = now() where id = ${id} and por = ${eu.id} and estado = 'a_enviar' returning estado`;
+    if (!e) throw new Erro(409, "Este envio já foi tratado.");
+    return { estado: e.estado };
+  } },
+  envios: { f: async (eu) => {
+    const l = await sql`select e.id, e.tipo, e.estado, e.formato, e.titulo, e.legenda, e.em, e.ligacao, e.por = ${eu.id} as meu, coalesce(p.nome, 'Conta removida') as por from cartazes.envios e left join cartazes.utilizadores p on p.id = e.por where e.estado not in ('a_enviar','retirado') order by e.em desc limit 60`;
+    const im = await imagens(l.map((x) => x.id), 3600);
+    return { envios: l.map((x) => ({ ...x, imagem: im[x.id] ?? null })) };
+  } },
+  envio_aprovar: { admin: true, f: async (eu, c) => {
+    const [e] = await sql`update cartazes.envios set estado = 'pronto', legenda = ${texto(c.legenda ?? "", 2200)}, aprovado_por = ${eu.id}, mudado_em = now() where id = ${uuid(c.id)} and estado = 'por_aprovar' returning id`;
+    if (!e) throw new Erro(409, "Este cartaz já foi tratado."); return {};
+  } },
+  envio_retirar: { f: async (eu, c) => {
+    const id = uuid(c.id), [e] = await sql`update cartazes.envios set estado = 'retirado', mudado_em = now() where id = ${id} and estado in ('por_aprovar','pronto') and (${eu.papel === "admin"} or por = ${eu.id}) returning id`;
+    if (!e) throw new Erro(409, "Este cartaz já foi publicado ou retirado.");
+    await pasta.remove([id + ".jpg"]); return {};
+  } },
+  aniversarios: { f: async () => ({ lista: await sql`
+    with h as (select (now() at time zone 'Atlantic/Azores')::date as hoje), p as (select hoje + n as d from h, generate_series(0, 14) n)
+    select a.nome, a.papel, a.referencia, to_char(p.d, 'YYYY-MM-DD') as data from p join cartazes.aniversarios a on a.mes = extract(month from p.d) and a.dia = extract(day from p.d) order by p.d, a.nome limit 60` }) },
+  ligacao: { admin: true, f: async () => {
+    const [k] = await sql`select criada_em, ultimo_uso from cartazes.chaves limit 1`, [n] = await sql`select count(*)::int as n, max(mudado_em) as ultimo from cartazes.aniversarios`;
+    return { chave: k ?? null, aniversarios: n.n, aniversarios_em: n.ultimo };
+  } },
+  chave_criar: { admin: true, f: async (eu) => {
+    const chave = "fsc_cartazes_" + [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join(""), h = await hash(chave);
+    await sql.begin(async (t) => { await t`delete from cartazes.chaves`; await t`insert into cartazes.chaves (hash, criada_por) values (${h}, ${eu.id})`; });
+    return { chave };
+  } },
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CAB });
+  try {
+    const caminho = new URL(req.url).pathname.replace(/^\/(functions\/v1\/)?cartazes-api/, "").replace(/\/$/, "");
+    if (caminho) return await externo(req, caminho);
+    if (req.method !== "POST") throw new Erro(405, "Pedido inválido.");
+    const c = await req.json().catch(() => null), nome = String(c?.acao ?? "");
+    if (!Object.hasOwn(ACOES, nome)) throw new Erro(404, "Pedido desconhecido.");
+    const eu = await quem(req), a = ACOES[nome];
+    if (a.admin && eu.papel !== "admin") throw new Erro(403, "Só um administrador pode fazer isto.");
+    return resp(await a.f(eu, c));
+  } catch (e) {
+    if (e instanceof Erro) return resp({ erro: e.message }, e.estado);
+    console.error(e);
+    return resp({ erro: "Algo falhou no servidor. Tenta outra vez." }, 500);
+  }
+});
+

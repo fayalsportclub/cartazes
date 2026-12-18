@@ -100,7 +100,9 @@
   });
 
   // ---------- ficha do jogo ----------
+  const garantirEscalao = v => { if (v && ![...$('escalao').options].some(o => o.value === v)) $('escalao').append(new Option(v, v)); };
   function mostrarDados() {
+    garantirEscalao(E.jogo.escalao);
     for (const k of ['adversario', 'competicao', 'data', 'hora', 'campo']) $(k).value = E.dados[k];
     $('escalao').value = E.dados.escalao;
     document.querySelectorAll('[data-casa]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.casa === '1') === E.dados.casa));
@@ -110,7 +112,7 @@
   for (const k of ['adversario', 'competicao', 'data', 'hora', 'campo']) $(k).addEventListener('input', e => {
     const auto = campoAuto(), livre = !E.dados.campo || E.dados.campo === auto;
     if ((k === 'data' || k === 'hora') && !e.target.value) return;
-    E.dados[k] = e.target.value.trimStart();
+    E.dados[k] = e.target.value.trimStart(); if (k === 'adversario') E.dados.referencia = ''; // deixou de ser o jogo que veio da FSC Digital
     if (k === 'adversario') { $('adversario').removeAttribute('aria-invalid'); $('erro-adv').hidden = true; if (!E.dados.casa && livre) { E.dados.campo = campoAuto(); $('campo').value = E.dados.campo; } }
     mudou();
   });
@@ -121,7 +123,7 @@
   });
   $('ficha').onsubmit = e => e.preventDefault();
   for (const [id, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(id).addEventListener('input', e => {
-    if (k === 'data' && !e.target.value) return; E.aniv[k] = e.target.value.trimStart(); $('nome').removeAttribute('aria-invalid'); $('erro-nome').hidden = true; desenhar();
+    if (k === 'data' && !e.target.value) return; E.aniv[k] = e.target.value.trimStart(); if (k === 'nome') E.aniv.referencia = ''; $('nome').removeAttribute('aria-invalid'); $('erro-nome').hidden = true; desenhar();
   });
   $('dia').value = E.aniv.data;
   const opcoes = (id, l) => $(id).append(...l.map(v => Object.assign(document.createElement('option'), { value: v })));
@@ -212,9 +214,13 @@
   // ---------- descarregar ----------
   let transf = null; window.claude?.use?.('downloads').then(d => transf = d).catch(() => {});
   const limpo = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const falta = () => {
+    if (aniv() && !E.aniv.nome.trim()) { $('nome').setAttribute('aria-invalid', 'true'); $('erro-nome').hidden = false; $('nome').focus(); return true; }
+    if (!aniv() && !E.dados.adversario.trim()) { $('adversario').setAttribute('aria-invalid', 'true'); $('erro-adv').hidden = false; $('adversario').focus(); return true; }
+    return false;
+  };
   $('descarregar').onclick = async () => {
-    if (aniv() && !E.aniv.nome.trim()) { $('nome').setAttribute('aria-invalid', 'true'); $('erro-nome').hidden = false; $('nome').focus(); return; }
-    if (!aniv() && !E.dados.adversario.trim()) { $('adversario').setAttribute('aria-invalid', 'true'); $('erro-adv').hidden = false; $('adversario').focus(); return; }
+    if (falta()) return;
     const p = E.propostas[E.sel], b = $('descarregar'); b.disabled = true; $('aviso').textContent = 'A preparar o PNG…';
     try {
       const c = document.createElement('canvas'); pintar(c, p, 2);
@@ -231,11 +237,11 @@
 
   // ---------- conceitos ----------
   function ver(qual) {
-    const modo = qual === 'aniv' ? 'aniv' : 'jogo', trocou = modo !== E.modo && qual !== 'conceitos'; if (qual === 'utilizadores') { pararRecorte(); $('criar').hidden = true; for (const n of ['criar', 'aniv', 'conceitos']) $('ir-' + n).removeAttribute('aria-current'); $('conceitos').hidden = true; $('utilizadores').hidden = false; scrollTo(0, 0); return; }
+    const modo = qual === 'aniv' ? 'aniv' : 'jogo', trocou = modo !== E.modo && qual !== 'conceitos'; if (qual === 'utilizadores' || qual === 'envios') { pararRecorte(); $('criar').hidden = true; for (const n of ['criar', 'aniv', 'conceitos']) $('ir-' + n).removeAttribute('aria-current'); $('conceitos').hidden = true; $('utilizadores').hidden = qual !== 'utilizadores'; $('envios').hidden = qual !== 'envios'; scrollTo(0, 0); return; }
     if (qual === 'conceitos' || trocou) pararRecorte();
     if (trocou || qual === 'conceitos') E.modo = modo;
     $('ficha-jogo').hidden = aniv(); $('ficha-aniv').hidden = !aniv(); mostrarFoto();
-    $('criar').hidden = qual === 'conceitos'; $('conceitos').hidden = qual !== 'conceitos'; $('utilizadores').hidden = qual !== 'utilizadores';
+    $('criar').hidden = qual === 'conceitos'; $('conceitos').hidden = qual !== 'conceitos'; $('utilizadores').hidden = $('envios').hidden = true;
     for (const n of ['criar', 'aniv', 'conceitos']) n === qual ? $('ir-' + n).setAttribute('aria-current', 'page') : $('ir-' + n).removeAttribute('aria-current');
     if (qual === 'conceitos') listar(); else if (trocou || aniv() !== !!E.propostas[0]?.mensagem || !E.propostas.length || E.propostas.some(p => ficha(p.id).apagado || !serve(con(p.id)))) propor(); else desenhar();
     scrollTo(0, 0);
@@ -286,6 +292,18 @@
   const pronto = Promise.all([img.decode().then(() => E.simbolo = FSC.prepararSimbolo(img)).catch(() => {}), ...['Cond', 'Larga', 'Texto', 'Forte', 'Mono', 'Mono Forte'].map(f => document.fonts.load(`40px "FSC ${f}"`, 'aéç').catch(() => {}))]);
   window.Cartazes = {
     ver, eu: () => E.eu,
+    /* cartaz escolhido, congelado, para enviar */
+    atual() {
+      if (falta() || !E.propostas.length) return null; const p = E.propostas[E.sel];
+      return { tipo: aniv() ? 'aniversario' : 'jogo', conceito: p.id, variante: p.v, frase: fraseDe(p), formato: E.formato, foto: E.foto && { ...E.foto }, dados: { ...E.dados } };
+    },
+    pintar: (c, a, escala) => FSC.render(c, con(a.conceito), { dados: a.dados, foto: a.foto, simbolo: E.simbolo, frase: a.frase, variante: a.variante, formato: a.formato, escala }),
+    usado(a) {
+      if (a.tipo === 'jogo') { const f = ficha(a.conceito), j = `${a.dados.data} ${a.dados.adversario}`; f.usos ||= []; if (!f.usos.includes(j)) f.usos.push(j); }
+      enviar('uso', { conceito: a.conceito, tipo: a.tipo, data: a.dados.data, descricao: a.tipo === 'jogo' ? a.dados.adversario : '', formato: a.formato });
+    },
+    jogo(d) { E.jogo = { ...E.jogo, campo: '', ...d }; if (!E.jogo.campo) E.jogo.campo = E.jogo.casa ? CASA : CLUBES[E.jogo.adversario] || ''; ver('criar'); mostrarDados(); guarda.gravar(); E.propostas = []; propor(); },
+    aniversario(d) { Object.assign(E.aniv, d); for (const [i, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(i).value = E.aniv[k]; if (E.fotos.aniv) $('tirar').click(); $('erro-nome').hidden = true; desenhar(); },
     async arrancar(e) {
       E.eu = e.eu; E.banco = {}; E.orientacoes = e.config.orientacoes || ''; E.layout = e.config.layout_aniversario || null; $('orientacoes').value = E.orientacoes;
       for (const x of e.apagados) ficha(x.conceito).apagado = { motivo: x.motivo }; for (const g of e.gostos) ficha(g).gosto = true; for (const u of e.usos) (ficha(u.conceito).usos ||= []).push(u.jogo);

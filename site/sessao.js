@@ -19,14 +19,19 @@ window.Sessao = (() => {
     renovar ||= http('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.r }).then(guardar).catch(e => { if (e.estado) throw Object.assign(new Error('A sessão terminou. Entra outra vez.'), { estado: 401 }); throw e; }).finally(() => renovar = null);
     await renovar; return s.a;
   }
-  async function pedir(acao, dados) {
+  async function pedir(acao, dados, funcao = 'cartazes') {
     try {
-      try { return await http('/functions/v1/cartazes', { acao, ...dados }, await token()); }
-      catch (e) { if (e.estado !== 401 || !s) throw e; return await http('/functions/v1/cartazes', { acao, ...dados }, await token(true)); }
+      try { return await http('/functions/v1/' + funcao, { acao, ...dados }, await token()); }
+      catch (e) { if (e.estado !== 401 || !s) throw e; return await http('/functions/v1/' + funcao, { acao, ...dados }, await token(true)); }
     } catch (e) { if (e.estado === 401) { gravar(null); aoSair(e.message); } throw e; }
   }
   return {
     ha: () => !!s, pedir, aoSair: f => aoSair = f,
+    ligacao: (acao, dados) => pedir(acao, dados, 'cartazes-api'),
+    async carregar(caminho, chave, ficheiro) {
+      let r; try { r = await fetch(`${URL_}/storage/v1/object/upload/sign/cartazes/${encodeURIComponent(caminho)}?token=${encodeURIComponent(chave)}`, { method: 'PUT', headers: { 'Content-Type': ficheiro.type }, body: ficheiro }); } catch { r = null; }
+      if (!r?.ok) throw Object.assign(new Error('A imagem não foi enviada. Verifica a internet e tenta outra vez.'), { estado: r?.status || 0 });
+    },
     publico: (acao, dados) => http('/functions/v1/cartazes', { acao, ...dados }),
     async entrar(u, senha) {
       try { guardar(await http('/auth/v1/token?grant_type=password', { email: `${u.trim().toLowerCase()}@${DOMINIO}`, password: senha })); }

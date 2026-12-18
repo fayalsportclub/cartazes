@@ -163,7 +163,27 @@ body:not(.e-admin) .so-admin{display:none!important}
 #tabela-u .linha{grid-column:2;grid-row:1/3}#tabela-u select{width:auto;min-height:44px}#tabela-u select:disabled{opacity:.75}
 .suspenso .quem{opacity:.6}
 #zona-registo{margin-top:44px}#registo li{display:grid;grid-template-columns:1.3fr 1fr auto;gap:16px;padding:10px 0;border-top:1.5px solid #b2c3ba}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;background:var(--fundo);color:#fff;padding:14px 20px;border-radius:12px;max-width:min(520px,calc(100vw - 32px));box-shadow:0 14px 40px rgba(0,40,25,.45)}
+#toast{position:fixed;left:16px;right:16px;bottom:24px;width:fit-content;margin:0 auto;z-index:20;background:var(--fundo);color:#fff;padding:14px 20px;border-radius:12px;max-width:520px;box-shadow:0 14px 40px rgba(0,40,25,.45)}
 @media(max-width:900px){#utilizadores{padding:24px 16px 40px}.colunas{grid-template-columns:minmax(0,1fr);gap:30px}#tabela-u li{grid-template-columns:minmax(0,1fr)}#tabela-u .linha{grid-column:1;grid-row:auto;flex-wrap:wrap;margin-top:8px}#registo li{grid-template-columns:1fr;gap:0}#parede{grid-template-columns:repeat(2,1fr);inset:-10% -30%}}
 @media(max-width:520px){header{gap:6px;padding:8px 12px}header img{width:28px;height:40px}nav button{padding:0 8px;font-size:15px}#conta{width:38px;height:38px;min-height:38px;font-size:14px}nav{gap:0}}
 @media(max-width:400px){.barra{gap:8px}.barra .seg button{padding:0 8px}.barra .leve{padding:0 10px}.barra button{font-size:15px}}
+
+/* envio para a FSC Digital */
+#proximos{margin-bottom:22px}#lista-proximos{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+#lista-proximos button{width:100%;min-height:48px;padding:8px 12px;display:flex;justify-content:space-between;gap:12px;background:var(--claro);margin-bottom:4px;white-space:normal;text-align:left}
+#lista-proximos button:hover{background:#cfe9dc}#lista-proximos span{font-family:"FSC Texto",Arial,sans-serif;color:var(--suave);text-align:right}
+#conta.tem::after{content:"";position:absolute;right:-1px;top:-1px;width:14px;height:14px;border-radius:50%;background:var(--rubro);border:2px solid var(--fundo)}
+#menu-conta{width:270px}#menu-conta button{white-space:normal;text-align:left}
+#enviar-caixa{border:0;border-radius:20px;padding:24px;width:min(820px,calc(100vw - 32px));max-height:calc(100dvh - 32px);color:var(--tinta);box-shadow:0 30px 90px rgba(0,30,18,.55)}
+#enviar-caixa[open]{display:grid;grid-template-columns:300px minmax(0,1fr);gap:26px;align-items:start}
+#enviar-caixa::backdrop{background:rgba(0,50,33,.72)}
+#enviar-caixa canvas{width:100%;display:block;border-radius:4px;box-shadow:0 14px 34px -10px rgba(0,50,32,.5)}
+#enviar-caixa label{display:block;margin:14px 0 4px}#enviar-caixa textarea{resize:vertical}
+#envios{flex:1;width:100%;max-width:1320px;margin:0 auto;padding:32px 28px 48px}#envios h2{font-size:28px;margin-bottom:18px}
+#grelha-envios{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:34px 26px;align-items:start}
+.env img{width:100%;display:block;border-radius:4px;background:#b6c8bf;aspect-ratio:4/5;object-fit:contain;box-shadow:0 16px 36px -14px rgba(0,50,32,.5)}
+.env h3{font:18px/1.2 "FSC Forte",Arial,sans-serif;margin:12px 0 2px}.env .linha{margin-top:10px;flex-wrap:wrap}.env textarea{margin-top:10px;font-size:15px}.env a{color:var(--verde)}
+.est{font-family:"FSC Forte",Arial,sans-serif;color:var(--verde)}.est.por_aprovar{color:#8a5a00}
+#zona-ligacao{margin-top:44px;background:#fff;border-radius:18px;padding:22px}#criar-chave{margin-top:12px}#caixa-chave{margin-top:14px;background:var(--claro);border-radius:12px;padding:14px}#caixa-chave .linha{margin:6px 0}
+@media(max-width:700px){#enviar-caixa{padding:18px}#enviar-caixa[open]{grid-template-columns:minmax(0,1fr);gap:16px}#enviar-caixa canvas{width:150px;margin:0 auto}#envios{padding:24px 16px 40px}#grelha-envios{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:24px 14px}}
+#enviar-caixa .linha{flex-wrap:wrap;margin-top:8px}#enviar-caixa .linha .forte{flex:1 0 auto}#sem-foto{background:#fff3d1;color:#5a3d00;border-radius:10px;padding:10px 12px;margin-top:10px}

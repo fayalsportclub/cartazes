@@ -24,7 +24,7 @@
     $('porta').hidden = true; document.body.classList.add('dentro'); document.body.classList.toggle('e-admin', e.eu.papel === 'admin');
     $('conta').textContent = e.eu.nome.split(/\s+/).filter((_, i, a) => i === 0 || i === a.length - 1).map(p => p[0]).join('').toUpperCase(); $('conta').setAttribute('aria-label', `Conta de ${e.eu.nome}`);
     $('conta-nome').textContent = e.eu.nome; $('conta-papel').textContent = e.eu.papel === 'admin' ? 'Administrador' : 'Utilizador básico';
-    window.Cartazes.arrancar(e);
+    await window.Cartazes.arrancar(e); window.Envios.entrar();
   }
   Sessao.aoSair(mostrarPorta);
   $('f-entrar').onsubmit = async ev => {

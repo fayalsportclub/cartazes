@@ -1,0 +1,101 @@
+/* Ligação à FSC Digital: abrir um jogo a partir de um link, enviar cartazes, aprovar e gerir a chave. Formato em docs/api-fsc-digital.md */
+{
+  const $ = i => document.getElementById(i), el = (t, o = {}, ...f) => { const e = Object.assign(document.createElement(t), o); e.append(...f); return e; };
+  const C = () => window.Cartazes, admin = () => C().eu()?.papel === 'admin', tentar = async (a, d) => { try { return await Sessao.ligacao(a, d); } catch (e) { if (e.estado !== 401) avisar(e.message); return null; } };
+  const ESTADO = { por_aprovar: 'Por aprovar', pronto: 'Na FSC Digital, por publicar', publicado: 'Publicado' };
+
+  // ---------- abrir um jogo a partir da FSC Digital: #jogo?escalao=…&prova=…&adversario=…&data=…&hora=…&campo=…&casa=1&jogoId=… ----------
+  function escalao(q) {
+    const livre = (q.get('escalao') || '').trim().slice(0, 60); if (livre) return livre;
+    const id = (q.get('equipaId') || '').toLowerCase(); if (!id) return '';
+    const e = ['seniores', 'juniores', 'juvenis', 'iniciados', 'infantis', 'benjamins', 'traquinas', 'petizes'].find(x => id.includes(x)); if (!e) return '';
+    const mod = /^(basquetebol|voleibol)/.exec(id)?.[0], g = id.includes('feminin') ? ' femininos' : ' masculinos', n = e[0].toUpperCase() + e.slice(1);
+    return n + (e === 'seniores' || mod ? g : '') + (mod ? `, ${mod}` : '');
+  }
+  function lerLink() {
+    const m = /^#jogo\?(.+)$/.exec(location.hash); if (!m) return;
+    const q = new URLSearchParams(m[1]), t = (k, n) => (q.get(k) || '').trim().slice(0, n), d = {};
+    const e = escalao(q), data = t('data', 30).slice(0, 10), h = /^(\d{1,2})[:h](\d\d)/.exec(t('hora', 12)), j = t('jornada', 30);
+    if (e) d.escalao = e; if (/^\d{4}-\d\d-\d\d$/.test(data)) d.data = data; if (h) d.hora = h[1].padStart(2, '0') + ':' + h[2];
+    if (t('adversario', 80)) d.adversario = t('adversario', 80); if (t('campo', 80)) d.campo = t('campo', 80);
+    if (t('prova', 60)) d.competicao = t('prova', 60) + (j ? `, ${/^\d+$/.test(j) ? j + '.ª jornada' : j}` : '');
+    const c = t('casa', 10).toLowerCase(); if (c) d.casa = ['1', 'true', 'casa', 'sim'].includes(c);
+    d.referencia = t('jogoId', 80);
+    history.replaceState(null, '', location.pathname); C().jogo(d);
+    avisar(d.adversario ? `Jogo com ${d.adversario} carregado da FSC Digital. Confirma os dados e junta a foto.` : 'O link da FSC Digital veio incompleto. Confirma os dados.');
+  }
+  addEventListener('hashchange', () => { if (document.body.classList.contains('dentro')) lerLink(); });
+
+  // ---------- enviar ----------
+  const caixa = $('enviar-caixa');
+  function legenda(a) {
+    const t = FSC.data(a.dados.data, a.dados.hora), d = a.dados;
+    if (a.tipo === 'aniversario') return `Parabéns, ${d.nome}! 💚\n\n${a.frase}\n\n#FayalSportClub #CrerEQuerer`;
+    return `${a.frase}\n\n${/basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽'} ${d.casa ? `Fayal SC × ${d.adversario}` : `${d.adversario} × Fayal SC`}\n🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}\n📅 ${FSC.Cap(t.longa)}, ${t.hora}\n📍 ${d.campo}\n\n#FayalSportClub #CrerEQuerer`;
+  }
+  let atual = null;
+  $('enviar').onclick = () => {
+    atual = C().atual(); if (!atual) return;
+    const c = $('enviar-previa'); C().pintar(c, atual, .5); $('legenda').value = legenda(atual); $('enviar-erro').textContent = ''; $('sem-foto').hidden = !!atual.foto;
+    $('enviar-nota').textContent = admin() ? 'O cartaz fica disponível na FSC Digital, que o publica nas redes sociais do clube.' : 'Um administrador aprova o cartaz antes de seguir para a FSC Digital.';
+    $('enviar-ok').textContent = admin() ? 'Enviar para a FSC Digital' : 'Enviar para aprovação'; caixa.showModal();
+  };
+  $('enviar-nao').onclick = () => caixa.close();
+  $('enviar-ok').onclick = async () => {
+    const b = $('enviar-ok'), a = atual, rot = b.textContent, d = a.dados; b.disabled = true; b.textContent = 'A enviar…'; $('enviar-erro').textContent = '';
+    try {
+      const c = document.createElement('canvas'); C().pintar(c, a, 4 / 3);
+      const img = await new Promise((r, x) => c.toBlob(v => v ? r(v) : x(new Error('Não foi possível criar a imagem.')), 'image/jpeg', .93)); c.width = c.height = 0;
+      const jogo = a.tipo === 'jogo', t = FSC.data(d.data, d.hora);
+      const e = await Sessao.ligacao('envio_criar', { tipo: a.tipo, conceito: a.conceito, formato: a.formato, data: d.data, referencia: d.referencia || '', legenda: $('legenda').value.slice(0, 2200),
+        titulo: jogo ? (d.casa ? `Fayal SC × ${d.adversario}` : `${d.adversario} × Fayal SC`) : `Aniversário de ${d.nome}`,
+        dados: jogo ? { escalao: d.escalao, prova: d.competicao, adversario: d.adversario, hora: d.hora, campo: d.campo, emCasa: d.casa } : {} });
+      await Sessao.carregar(e.caminho, e.token, img);
+      const r = await Sessao.ligacao('envio_concluir', { id: e.id }); C().usado(a);
+      caixa.close(); avisar(r.estado === 'pronto' ? 'Cartaz enviado para a FSC Digital.' : 'Cartaz enviado. Falta um administrador aprovar.');
+    } catch (e) { if (e.estado === 401) caixa.close(); $('enviar-erro').textContent = e.message; }
+    b.disabled = false; b.textContent = rot;
+  };
+
+  // ---------- cartazes enviados ----------
+  const contar = n => { $('por-aprovar').textContent = n ? ` (${n} por aprovar)` : ''; $('conta').classList.toggle('tem', !!n); };
+  async function enviados(soContar) {
+    const r = soContar ? await Sessao.ligacao('envios').catch(() => null) : await tentar('envios'); if (!r) return;
+    contar(admin() ? r.envios.filter(e => e.estado === 'por_aprovar').length : 0); if (soContar) return;
+    $('sem-envios').hidden = !!r.envios.length;
+    $('grelha-envios').replaceChildren(...r.envios.map(e => {
+      const im = el('img', { alt: e.titulo, loading: 'lazy' }); if (e.imagem) im.src = e.imagem; im.className = e.formato;
+      const a = el('article', { className: 'env' }, im, el('h3', { textContent: e.titulo }), el('p', { className: 'est ' + e.estado, textContent: ESTADO[e.estado] }), el('p', { className: 'dica', textContent: `${e.por}, ${new Date(e.em).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` })), l = el('div', { className: 'linha' });
+      if (/^https:\/\//.test(e.ligacao || '')) a.append(el('a', { href: e.ligacao, target: '_blank', rel: 'noopener', textContent: 'Ver publicação' }));
+      if (e.estado === 'por_aprovar' && admin()) {
+        const t = el('textarea', { value: e.legenda, rows: 5, maxLength: 2200 }); t.setAttribute('aria-label', 'Legenda'); a.append(t);
+        const b = el('button', { type: 'button', className: 'forte', textContent: 'Aprovar' }); b.onclick = async () => { b.disabled = true; if (await tentar('envio_aprovar', { id: e.id, legenda: t.value })) avisar('Aprovado. O cartaz já está disponível na FSC Digital.'); enviados(); }; l.append(b);
+      }
+      if (e.estado !== 'publicado' && (admin() || e.meu)) { const b = el('button', { type: 'button', className: 'leve apagar', textContent: 'Retirar' }); b.onclick = async () => { b.disabled = true; if (await tentar('envio_retirar', { id: e.id })) avisar('Cartaz retirado.'); enviados(); }; l.append(b); }
+      a.append(l); return a;
+    }));
+  }
+  $('ir-envios').onclick = () => { $('menu-conta').hidden = true; C().ver('envios'); enviados(); };
+
+  // ---------- próximos aniversários ----------
+  async function proximos() {
+    const r = await Sessao.ligacao('aniversarios').catch(() => null), l = r?.lista || []; $('proximos').hidden = !l.length; const hoje = new Date(), h = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+    $('lista-proximos').replaceChildren(...l.map(p => { const t = FSC.data(p.data), b = el('button', { type: 'button' }, el('strong', { textContent: p.nome }), el('span', { textContent: `${p.data === h ? 'Hoje' : `${t.num} ${t.mes.slice(0, 3)}`}${p.papel ? ', ' + p.papel : ''}` })); b.onclick = () => C().aniversario({ nome: p.nome, papel: p.papel, data: p.data, referencia: p.referencia }); return el('li', {}, b); }));
+  }
+
+  // ---------- chave ----------
+  async function ligacao() {
+    const r = await tentar('ligacao'); if (!r) return; const q = s => new Date(s).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    $('lig-estado').textContent = !r.chave ? 'Ainda não há chave. A FSC Digital não consegue ligar-se.' : r.chave.ultimo_uso ? `Ligada. Último pedido da FSC Digital: ${q(r.chave.ultimo_uso)}.` : `Chave criada a ${q(r.chave.criada_em)}. A FSC Digital ainda não fez nenhum pedido.`;
+    $('lig-aniv').textContent = r.aniversarios ? `${r.aniversarios} ${r.aniversarios === 1 ? 'aniversário recebido, atualizado' : 'aniversários recebidos, atualizados'} a ${q(r.aniversarios_em)}.` : 'Ainda não chegaram aniversários.'; $('criar-chave').textContent = r.chave ? 'Trocar a chave' : 'Criar chave'; $('criar-chave').dataset.ha = r.chave ? '1' : '';
+  }
+  let certeza = 0;
+  $('criar-chave').onclick = async e => {
+    const b = e.target; if (b.dataset.ha && !certeza) { b.textContent = 'Trocar mesmo? A atual deixa de funcionar'; certeza = setTimeout(() => { certeza = 0; ligacao(); }, 6000); return; }
+    clearTimeout(certeza); certeza = 0; const r = await tentar('chave_criar'); if (!r) return; $('chave').value = r.chave; $('caixa-chave').hidden = false; ligacao();
+  };
+  $('copiar-chave').onclick = async () => { try { await navigator.clipboard.writeText($('chave').value); $('copiar-chave').textContent = 'Copiada'; } catch { $('chave').select(); avisar('Copia a chave selecionada.'); } };
+  $('ir-utilizadores').addEventListener('click', () => { $('caixa-chave').hidden = true; $('chave').value = ''; $('copiar-chave').textContent = 'Copiar'; ligacao(); });
+
+  window.Envios = { entrar() { lerLink(); proximos(); if (admin()) enviados(true); } };
+}

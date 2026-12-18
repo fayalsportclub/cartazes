@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Cartazes do Fayal Sport Club</title>
 <meta name="claude:search" content="Gerador de cartazes de jogo do Fayal Sport Club. Preenche-se o jogo, carrega-se uma foto e a app propõe três cartazes diferentes em verde e branco, para descarregar em PNG. Tem também um banco de conceitos para avaliar e apagar.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://rtpnvhjddmcjmomztens.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rtpnvhjddmcjmomztens.supabase.co; connect-src 'self' blob: https://rtpnvhjddmcjmomztens.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -56,6 +56,7 @@
     <button type="button" id="conta" aria-haspopup="true" aria-expanded="false"></button>
     <div id="menu-conta" hidden>
       <strong id="conta-nome"></strong><span id="conta-papel" class="dica"></span>
+      <button type="button" id="ir-envios">Cartazes enviados<span id="por-aprovar"></span></button>
       <button type="button" id="ir-utilizadores" class="so-admin">Utilizadores</button>
       <button type="button" id="sair">Sair</button>
     </div>
@@ -80,13 +81,15 @@
       </div>
       <button type="button" id="cores" class="leve">Trocar versão</button>
       <button type="button" id="fixar" class="leve" hidden>Usar toda a época</button>
-      <button type="button" id="descarregar" class="forte">Descarregar PNG</button>
+      <button type="button" id="descarregar" class="leve">Descarregar PNG</button>
+      <button type="button" id="enviar" class="forte">Enviar</button>
     </div>
     <p id="aviso" role="status"></p>
   </section>
 
   <form class="ficha" id="ficha" novalidate>
     <div id="ficha-aniv" class="grupo" hidden>
+      <div id="proximos" hidden><h2>Próximos aniversários</h2><ul id="lista-proximos"></ul></div>
       <h2>Quem faz anos</h2>
       <label for="nome">Nome</label>
       <input id="nome" autocomplete="off" maxlength="40" placeholder="Primeiro e último nome">
@@ -162,8 +165,8 @@
       <label for="novo-nome">Nome</label><input id="novo-nome" maxlength="80" autocomplete="off">
       <label for="novo-user">Nome de utilizador</label><input id="novo-user" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false">
       <fieldset><legend>Perfil</legend>
-        <label><input type="radio" name="novo-papel" value="basico" checked><span><strong>Básico</strong>Cria e descarrega cartazes.</span></label>
-        <label><input type="radio" name="novo-papel" value="admin"><span><strong>Administrador</strong>Também apaga conceitos, dá orientações e gere utilizadores.</span></label>
+        <label><input type="radio" name="novo-papel" value="basico" checked><span><strong>Básico</strong>Cria cartazes e envia-os para aprovação.</span></label>
+        <label><input type="radio" name="novo-papel" value="admin"><span><strong>Administrador</strong>Também aprova cartazes, apaga conceitos, dá orientações e gere utilizadores.</span></label>
       </fieldset>
       <button type="submit" class="forte">Criar utilizador</button>
       <div id="caixa-link" hidden>
@@ -173,8 +176,33 @@
       </div>
     </form>
   </div>
+  <section id="zona-ligacao"><h2>Ligação à FSC Digital</h2>
+    <p id="lig-estado"></p><p id="lig-aniv" class="dica"></p>
+    <button type="button" id="criar-chave" class="leve">Criar chave</button>
+    <div id="caixa-chave" hidden><label for="chave">Chave para a FSC Digital</label>
+      <div class="linha"><input id="chave" readonly autocomplete="off"><button type="button" id="copiar-chave" class="leve">Copiar</button></div>
+      <p class="dica">Só aparece agora. Entrega-a a quem desenvolve a FSC Digital por um canal privado, nunca num grupo.</p></div>
+  </section>
   <section id="zona-registo" hidden><h2>Últimos cartazes descarregados</h2><ul id="registo"></ul></section>
 </main>
+<main id="envios" hidden>
+  <h2>Cartazes enviados</h2>
+  <p id="sem-envios" class="dica" hidden>Ainda não foi enviado nenhum cartaz. Cria um e carrega em Enviar.</p>
+  <div id="grelha-envios"></div>
+  <p class="dica rodape">As imagens ficam guardadas 90 dias.</p>
+</main>
+<dialog id="enviar-caixa" aria-labelledby="enviar-titulo">
+  <canvas id="enviar-previa" role="img" aria-label="Cartaz a enviar"></canvas>
+  <div>
+    <h2 id="enviar-titulo">Enviar cartaz</h2>
+    <p id="enviar-nota" class="dica"></p>
+    <p id="sem-foto" hidden>Este cartaz ainda não tem foto.</p>
+    <label for="legenda">Legenda da publicação</label>
+    <textarea id="legenda" rows="10" maxlength="2200"></textarea>
+    <p class="erro" id="enviar-erro" role="alert"></p>
+    <div class="linha"><button type="button" id="enviar-ok" class="forte"></button><button type="button" id="enviar-nao" class="leve">Cancelar</button></div>
+  </div>
+</dialog>
 <div id="toast" role="status" hidden></div>
 
 <script src="motor.js"></script>
@@ -187,6 +215,7 @@
 <script src="conceitos/aniversarios.js"></script>
 <script src="sessao.js"></script>
 <script src="app.js"></script>
+<script src="envios.js"></script>
 <script src="contas.js"></script>
 </body>
 </html>
