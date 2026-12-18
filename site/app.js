@@ -1,0 +1,295 @@
+{
+  const $ = i => document.getElementById(i);
+  const CHAVE = 'fsc-cartazes-v1';
+  const CLUBES = { 'FC Flamengos': 'Campo do Vale', 'Vitória FC': 'Campo do Vitória', 'Angústias Atlético Clube': '', 'GD Cedrense': '', 'GD Salão': '' };
+  const MOTIVOS = ['Não tem graça', 'É confuso', 'É feio', 'Não é o Fayal'];
+  const ESCALOES = ['Seniores masculinos', 'Seniores femininos', 'Juniores', 'Juvenis', 'Iniciados', 'Infantis', 'Benjamins', 'Traquinas', 'Petizes'];
+  const CASA = 'Estádio da Alagoa';
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const proximoDomingo = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return iso(d); };
+
+  /* No aparelho fica só o rascunho do último jogo. Tudo o resto está na base de dados do clube. */
+  const guarda = {
+    ler() { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; } },
+    gravar() { try { localStorage.setItem(CHAVE, JSON.stringify({ dados: E.jogo })); } catch { /* sem armazenamento, a app funciona na mesma */ } }
+  };
+  const lido = guarda.ler();
+  const E = {
+    modo: 'jogo', layout: null, aniv: { nome: '', papel: '', data: iso(new Date()), casa: true },
+    jogo: { escalao: lido.dados?.equipa === 'f' ? ESCALOES[1] : ESCALOES[0], casa: true, adversario: '', competicao: 'Campeonato AFH', data: proximoDomingo(), hora: '15:00', campo: CASA, ...lido.dados },
+    banco: {}, orientacoes: '', eu: null,
+    fotos: {}, get dados() { return this.modo === 'aniv' ? this.aniv : this.jogo; }, get foto() { return this.fotos[this.modo] || null; }, set foto(v) { this.fotos[this.modo] = v; },
+    simbolo: null, formato: 'post', propostas: [], sel: 0
+  };
+  const aniv = () => E.modo === 'aniv';
+  if (E.dados.data < iso(new Date())) E.dados.data = proximoDomingo();
+  const ficha = id => E.banco[id] ||= {};
+  const vivos = () => FSC.conceitos.filter(k => !ficha(k.id).apagado);
+  const serve = k => !k.soSeniores || E.dados.escalao.startsWith('Seniores');
+  const con = id => [...FSC.conceitos, ...FSC.aniversarios].find(k => k.id === id);
+
+  const enviar = async (acao, dados) => { try { await Sessao.pedir(acao, dados); return true; } catch (e) { if (e.estado !== 401) avisar(e.message); return false; } };
+  const admin = () => E.eu?.papel === 'admin';
+
+  // ---------- propostas ----------
+  function propor() {
+    if (aniv()) {
+      const l = FSC.aniversarios.filter(k => !E.layout || k.id === E.layout), antes = E.propostas.find(p => p.mensagem !== undefined);
+      E.propostas = (l.length ? l : FSC.aniversarios).map(k => ({ id: k.id, v: 0, n: antes?.n || 0, texto: antes?.texto ?? null, mensagem: 1 })); E.sel = 0; $('aviso').textContent = ''; montar(); return;
+    }
+    const antes = new Set(E.propostas.map(p => p.id));
+    const peso = k => (ficha(k.id).usos?.length ? 4 + ficha(k.id).usos.length : 0) + (antes.has(k.id) ? 2 : 0) - (ficha(k.id).gosto ? .3 : 0) + Math.random();
+    E.propostas = vivos().filter(serve).map(k => [peso(k), k]).sort((a, b) => a[0] - b[0]).slice(0, 3)
+      .map(([, k]) => ({ id: k.id, v: Math.random() < .5 ? 0 : 1, n: Math.floor(Math.random() * 3), texto: null }));
+    E.sel = 0; $('aviso').textContent = ''; montar();
+  }
+  const fraseDe = p => p.texto ?? FSC.frases(con(p.id), E.dados)[p.n % 3];
+  function montar() {
+    const z = $('propostas'); z.replaceChildren(); z.classList.toggle('so', E.propostas.length === 1);
+    $('outras').hidden = $('cores').hidden = aniv(); $('mudar-layout').hidden = !(aniv() && E.layout && admin()); $('fixar').hidden = !(aniv() && !E.layout && admin()); $('mesa').hidden = !E.propostas.length;
+    if (!E.propostas.length) {
+      const d = document.createElement('div'); d.className = 'vazio';
+      d.innerHTML = '<h2>Não há conceitos no banco</h2><p>Recupera um dos que apagaste para voltares a criar cartazes.</p><button type="button" class="forte">Ver apagados</button>';
+      d.querySelector('button').onclick = () => ver('conceitos'); z.append(d); return;
+    }
+    E.propostas.forEach((p, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'prop';
+      const c = document.createElement('canvas'); b.append(c); p.canvas = c;
+      const usos = aniv() ? null : ficha(p.id).usos;
+      if (usos?.length) { const s = document.createElement('span'); s.textContent = 'Já usado'; b.append(s); }
+      b.onclick = () => { escolher(i); if (innerWidth <= 900) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); };
+      z.append(b);
+    });
+    escolher(0); desenhar(); z.scrollLeft = 0;
+  }
+  function escolher(i) {
+    E.sel = i;
+    [...$('propostas').children].forEach((b, n) => { b.setAttribute('aria-pressed', n === i); b.setAttribute('aria-label', `Cartaz ${con(E.propostas[n].id).nome}`); });
+    mesa();
+  }
+  function mesa() { const p = E.propostas[E.sel]; if (!p) return; $('qual').textContent = `do cartaz ${con(p.id).nome}`; if (document.activeElement !== $('frase')) $('frase').value = fraseDe(p); }
+  let pedido = 0;
+  function desenhar() {
+    cancelAnimationFrame(pedido);
+    pedido = requestAnimationFrame(() => {
+      document.documentElement.style.setProperty('--r', E.formato === 'story' ? 1080 / 1920 : 1080 / 1350);
+      for (const p of E.propostas) pintar(p.canvas, p, .75);
+      mesa();
+    });
+  }
+  const pintar = (c, p, escala) => FSC.render(c, con(p.id), { dados: E.dados, foto: E.foto, simbolo: E.simbolo, frase: fraseDe(p), variante: p.v, formato: E.formato, escala });
+
+  let t = 0;
+  $('propostas').addEventListener('scroll', () => {
+    if (innerWidth > 900) return; clearTimeout(t);
+    t = setTimeout(() => {
+      const z = $('propostas'), m = z.getBoundingClientRect(), meio = m.left + m.width / 2; let k = 0, d = 1e9;
+      [...z.children].forEach((b, i) => { const r = b.getBoundingClientRect(), q = Math.abs(r.left + r.width / 2 - meio); if (q < d) { d = q; k = i; } });
+      if (k !== E.sel && E.propostas[k]) escolher(k);
+    }, 90);
+  });
+  $('outras').onclick = propor;
+  $('fixar').onclick = async () => { const l = E.propostas[E.sel].id; if (!await enviar('layout', { valor: l })) return; E.layout = l; propor(); $('aviso').textContent = `O layout ${con(E.layout).nome} fica para todos os aniversários. Podes trocar em Mudar layout.`; };
+  $('mudar-layout').onclick = async () => { if (!await enviar('layout', { valor: '' })) return; E.layout = null; propor(); };
+  $('cores').onclick = () => { E.propostas[E.sel].v++; desenhar(); };
+  $('outra-frase').onclick = () => { const p = E.propostas[E.sel]; p.texto = null; p.n++; $('frase').value = fraseDe(p); desenhar(); };
+  $('frase').oninput = e => { E.propostas[E.sel].texto = e.target.value || null; desenhar(); };
+  $('frase').onblur = mesa;
+  document.querySelectorAll('[data-formato]').forEach(b => b.onclick = () => {
+    E.formato = b.dataset.formato; document.querySelectorAll('[data-formato]').forEach(x => x.setAttribute('aria-pressed', x === b)); desenhar();
+  });
+
+  // ---------- ficha do jogo ----------
+  function mostrarDados() {
+    for (const k of ['adversario', 'competicao', 'data', 'hora', 'campo']) $(k).value = E.dados[k];
+    $('escalao').value = E.dados.escalao;
+    document.querySelectorAll('[data-casa]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.casa === '1') === E.dados.casa));
+  }
+  const mudou = () => { guarda.gravar(); desenhar(); };
+  const campoAuto = () => E.dados.casa ? CASA : CLUBES[E.dados.adversario] || '';
+  for (const k of ['adversario', 'competicao', 'data', 'hora', 'campo']) $(k).addEventListener('input', e => {
+    const auto = campoAuto(), livre = !E.dados.campo || E.dados.campo === auto;
+    if ((k === 'data' || k === 'hora') && !e.target.value) return;
+    E.dados[k] = e.target.value.trimStart();
+    if (k === 'adversario') { $('adversario').removeAttribute('aria-invalid'); $('erro-adv').hidden = true; if (!E.dados.casa && livre) { E.dados.campo = campoAuto(); $('campo').value = E.dados.campo; } }
+    mudou();
+  });
+  $('escalao').onchange = e => { E.dados.escalao = e.target.value; guarda.gravar(); E.propostas.every(p => serve(con(p.id))) ? desenhar() : propor(); };
+  document.querySelectorAll('[data-casa]').forEach(b => b.onclick = () => {
+    const c = b.dataset.casa === '1'; if (c === E.dados.casa) return;
+    E.dados.casa = c; E.dados.campo = campoAuto(); mostrarDados(); mudou();
+  });
+  $('ficha').onsubmit = e => e.preventDefault();
+  for (const [id, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(id).addEventListener('input', e => {
+    if (k === 'data' && !e.target.value) return; E.aniv[k] = e.target.value.trimStart(); $('nome').removeAttribute('aria-invalid'); $('erro-nome').hidden = true; desenhar();
+  });
+  $('dia').value = E.aniv.data;
+  const opcoes = (id, l) => $(id).append(...l.map(v => Object.assign(document.createElement('option'), { value: v })));
+  opcoes('escalao', ESCALOES.map(String)); for (const o of $('escalao').options) o.textContent = o.value;
+  opcoes('papeis', [...ESCALOES, 'Treinador', 'Treinadora', 'Diretor', 'Diretora', 'Sócio', 'Sócia']);
+  opcoes('clubes', Object.keys(CLUBES)); opcoes('competicoes', ['Campeonato AFH', 'Taça Ilha do Faial', 'Taça de Portugal', 'Supertaça']); opcoes('campos', [CASA, 'Campo do Vale', 'Campo do Vitória', 'Municipal da Madalena']);
+
+  // ---------- foto ----------
+  async function carregar(f) {
+    if (!f) return;
+    $('nota-foto').textContent = 'A carregar a foto…';
+    const url = URL.createObjectURL(f);
+    try {
+      const i = new Image(); i.src = url; await i.decode();
+      const k = Math.min(1, 2600 / Math.max(i.naturalWidth, i.naturalHeight));
+      let c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+      const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height);
+      const lado = Math.min(i.naturalWidth, i.naturalHeight), r = recorte(c, x);
+      pararRecorte(); E.foto = { img: r || c, x: .5, y: .35, zoom: 1, recorte: !!r, original: r ? null : c, nota: '' };
+      E.foto.nota = lado < 1000 ? 'Esta foto é pequena e pode ficar desfocada. Se tiveres o original da câmara, usa esse.' : '';
+      mostrarFoto(); desenhar();
+    } catch { $('nota-foto').textContent = 'Este ficheiro não abre aqui. Guarda a foto em JPG ou PNG e carrega-a outra vez.'; }
+    finally { URL.revokeObjectURL(url); $('ficheiro').value = ''; }
+  }
+  /* PNG sem fundo: corta as margens vazias. Devolve null se a foto for opaca. */
+  function recorte(c, x) {
+    const { width: w, height: h } = c, d = x.getImageData(0, 0, w, h).data; let a = w, b = h, e = 0, f = 0, vazio = 0, n = 0;
+    for (let j = 0; j < h; j += 2) for (let i = 0; i < w; i += 2) { n++; if (d[(j * w + i) * 4 + 3] > 16) { if (i < a) a = i; if (i > e) e = i; if (j < b) b = j; if (j > f) f = j; } else vazio++; }
+    if (vazio / n < .04 || e <= a) return null;
+    const r = document.createElement('canvas'); r.width = e - a + 2; r.height = f - b + 2; r.getContext('2d').drawImage(c, -a, -b); return r;
+  }
+  function mostrarFoto() {
+    const f = E.foto; $('largar').hidden = !!f; $('enquadrar').hidden = !f; $('nota-foto').textContent = f?.nota || ''; if (!f) return;
+    $('zoom').value = f.zoom; $('sem-fundo').hidden = !f.original; $('fundo').checked = f.recorte; $('progresso').hidden = true; $('nota-fundo').textContent = 'A foto não sai do teu aparelho.'; miniatura();
+  }
+
+  // ---------- tirar o fundo, dentro do aparelho ----------
+  let trab = null;
+  function pararRecorte() { trab?.terminate(); trab = null; }
+  function trocar(f, img, caixa, sem) {
+    const o = f.original, b = f.corte || [0, 0, o.width, o.height], ax = sem ? f.x * o.width : b[0] + f.x * b[2], ay = sem ? f.y * o.height : b[1] + f.y * b[3];
+    f.x = lim((ax - caixa[0]) / caixa[2]); f.y = lim((ay - caixa[1]) / caixa[3]); f.img = img; f.recorte = sem;
+  }
+  $('fundo').onchange = e => {
+    const f = E.foto; if (!f) return;
+    if (!e.target.checked) { pararRecorte(); $('progresso').hidden = true; $('nota-fundo').textContent = 'A foto não sai do teu aparelho.'; if (f.recorte) { trocar(f, f.original, [0, 0, f.original.width, f.original.height], false); miniatura(); desenhar(); } return; }
+    if (f.sem) { trocar(f, f.sem, f.corte, true); miniatura(); desenhar(); return; }
+    const falha = t => { pararRecorte(); if (E.foto === f) { $('fundo').checked = false; $('progresso').hidden = true; $('nota-fundo').textContent = t; } };
+    const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(f.original, 0, 0, 1024, 1024);
+    const barra = $('progresso').querySelector('b'); $('progresso').hidden = false; $('progresso').className = 'espera'; $('nota-fundo').textContent = 'A preparar…';
+    const manual = 'Não foi possível tirar o fundo neste aparelho. Tenta no computador, ou carrega um PNG já sem fundo.';
+    try { trab = new Worker('recorte/trabalhador.js', { type: 'module', name: '61588988' }); } catch { falha(manual); return; }
+    const t = trab; t.onerror = () => falha(manual);
+    t.onmessage = ({ data: d }) => {
+      if (t !== trab) return;
+      if (d.lidos) { $('progresso').className = ''; barra.style.width = Math.min(100, d.lidos / d.total * 100) + '%'; $('nota-fundo').textContent = `A descarregar a ferramenta, só na primeira vez: ${Math.round(d.lidos / 1e6)} de ${Math.round(d.total / 1e6)} MB`; }
+      else if (d.fase) { $('progresso').className = 'espera'; $('nota-fundo').textContent = 'A tirar o fundo. Pode demorar até um minuto.'; }
+      else if (d.erro) falha(d.erro === 'rede' || /fetch|network/i.test(d.erro) ? 'A ferramenta não descarregou. Verifica a ligação e tenta outra vez.' : manual);
+      else if (d.mascara) {
+        pararRecorte(); const o = f.original, m = document.createElement('canvas'); m.width = m.height = 1024; const mx = m.getContext('2d'), im = mx.createImageData(1024, 1024); let a = 1024, b = 1024, r = 0, s = 0;
+        for (let i = 0; i < d.mascara.length; i++) { const v = d.mascara[i]; im.data[i * 4 + 3] = v; if (v > 90) { const px = i & 1023, py = i >> 10; if (px < a) a = px; if (px > r) r = px; if (py < b) b = py; if (py > s) s = py; } }
+        if (!d.cheio || r - a < 40 || s - b < 40) { falha('Não encontrei ninguém destacado nesta foto. Experimenta outra, com a pessoa mais perto.'); return; }
+        mx.putImageData(im, 0, 0); const kx = o.width / 1024, ky = o.height / 1024, cx = [Math.floor(a * kx), Math.floor(b * ky), Math.ceil((r - a + 1) * kx), Math.ceil((s - b + 1) * ky)];
+        const q = document.createElement('canvas'); q.width = cx[2]; q.height = cx[3]; const qx = q.getContext('2d'); qx.imageSmoothingQuality = 'high'; qx.drawImage(m, -cx[0], -cx[1], o.width, o.height); qx.globalCompositeOperation = 'source-in'; qx.drawImage(o, -cx[0], -cx[1]);
+        f.corte = null; trocar(f, q, cx, true); f.corte = cx; f.sem = q;
+        if (E.foto === f) { $('progresso').hidden = true; $('nota-fundo').textContent = 'Fundo retirado. Confirma as mãos e o cabelo antes de descarregar.'; miniatura(); } desenhar();
+      }
+    };
+    t.postMessage({ pixels: x.getImageData(0, 0, 1024, 1024).data });
+  };
+  function miniatura() {
+    const m = $('mini'), i = E.foto.img; m.width = 640; m.height = Math.round(640 * i.height / i.width);
+    const x = m.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, m.width, m.height); mira();
+  }
+  function mira() { const p = $('mira').querySelector('i'); p.style.left = E.foto.x * 100 + '%'; p.style.top = E.foto.y * 100 + '%'; }
+  const lim = v => Math.max(0, Math.min(1, v));
+  const apontar = e => { const r = $('mini').getBoundingClientRect(); E.foto.x = lim((e.clientX - r.left) / r.width); E.foto.y = lim((e.clientY - r.top) / r.height); mira(); desenhar(); };
+  $('mira').onpointerdown = e => { $('mira').setPointerCapture(e.pointerId); apontar(e); };
+  $('mira').onpointermove = e => { if (e.buttons) apontar(e); };
+  $('mira').onkeydown = e => { const m = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, -.03], ArrowDown: [0, .03] }[e.key]; if (!m) return; e.preventDefault(); E.foto.x = lim(E.foto.x + m[0]); E.foto.y = lim(E.foto.y + m[1]); mira(); desenhar(); };
+  $('zoom').oninput = e => { E.foto.zoom = +e.target.value; desenhar(); };
+  $('tirar').onclick = () => { pararRecorte(); E.foto = null; mostrarFoto(); desenhar(); };
+  $('ficheiro').onchange = e => carregar(e.target.files[0]);
+  addEventListener('dragover', e => { e.preventDefault(); $('largar').classList.add('sobre'); });
+  addEventListener('dragleave', e => { if (!e.relatedTarget) $('largar').classList.remove('sobre'); });
+  addEventListener('drop', e => { e.preventDefault(); $('largar').classList.remove('sobre'); carregar([...e.dataTransfer.files].find(f => f.type.startsWith('image/'))); });
+
+  // ---------- descarregar ----------
+  let transf = null; window.claude?.use?.('downloads').then(d => transf = d).catch(() => {});
+  const limpo = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  $('descarregar').onclick = async () => {
+    if (aniv() && !E.aniv.nome.trim()) { $('nome').setAttribute('aria-invalid', 'true'); $('erro-nome').hidden = false; $('nome').focus(); return; }
+    if (!aniv() && !E.dados.adversario.trim()) { $('adversario').setAttribute('aria-invalid', 'true'); $('erro-adv').hidden = false; $('adversario').focus(); return; }
+    const p = E.propostas[E.sel], b = $('descarregar'); b.disabled = true; $('aviso').textContent = 'A preparar o PNG…';
+    try {
+      const c = document.createElement('canvas'); pintar(c, p, 2);
+      const blob = await new Promise((r, x) => c.toBlob(v => v ? r(v) : x(new Error('png')), 'image/png')); c.width = c.height = 0;
+      const nome = `FSC-${aniv() ? 'aniversario-' : ''}${E.dados.data}-${limpo(aniv() ? E.aniv.nome : E.dados.adversario)}-${p.id}-${E.formato === 'story' ? 'story' : 'publicacao'}.png`;
+      if (transf) await transf.save({ filename: nome, data: blob });
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+      if (aniv()) { enviar('uso', { conceito: p.id, tipo: 'aniversario', data: E.aniv.data, formato: E.formato }); $('aviso').textContent = 'Cartaz descarregado.'; b.disabled = false; return; }
+      const f = ficha(p.id), jogo = `${E.dados.data} ${E.dados.adversario}`; f.usos ||= []; if (!f.usos.includes(jogo)) f.usos.push(jogo); enviar('uso', { conceito: p.id, tipo: 'jogo', data: E.dados.data, descricao: E.dados.adversario, formato: E.formato });
+      $('aviso').textContent = `Cartaz descarregado. ${con(p.id).nome} fica marcado como usado.`;
+    } catch { $('aviso').textContent = 'O PNG não foi guardado. Carrega outra vez em Descarregar PNG.'; }
+    b.disabled = false;
+  };
+
+  // ---------- conceitos ----------
+  function ver(qual) {
+    const modo = qual === 'aniv' ? 'aniv' : 'jogo', trocou = modo !== E.modo && qual !== 'conceitos'; if (qual === 'utilizadores') { pararRecorte(); $('criar').hidden = true; for (const n of ['criar', 'aniv', 'conceitos']) $('ir-' + n).removeAttribute('aria-current'); $('conceitos').hidden = true; $('utilizadores').hidden = false; scrollTo(0, 0); return; }
+    if (qual === 'conceitos' || trocou) pararRecorte();
+    if (trocou || qual === 'conceitos') E.modo = modo;
+    $('ficha-jogo').hidden = aniv(); $('ficha-aniv').hidden = !aniv(); mostrarFoto();
+    $('criar').hidden = qual === 'conceitos'; $('conceitos').hidden = qual !== 'conceitos'; $('utilizadores').hidden = qual !== 'utilizadores';
+    for (const n of ['criar', 'aniv', 'conceitos']) n === qual ? $('ir-' + n).setAttribute('aria-current', 'page') : $('ir-' + n).removeAttribute('aria-current');
+    if (qual === 'conceitos') listar(); else if (trocou || aniv() !== !!E.propostas[0]?.mensagem || !E.propostas.length || E.propostas.some(p => ficha(p.id).apagado || !serve(con(p.id)))) propor(); else desenhar();
+    scrollTo(0, 0);
+  }
+  $('ir-criar').onclick = () => ver('criar'); $('ir-aniv').onclick = () => ver('aniv'); $('ir-conceitos').onclick = () => ver('conceitos');
+  const el = (tag, o = {}, ...f) => { const e = Object.assign(document.createElement(tag), o); e.append(...f); return e; };
+  const dataCurta = s => { const t = FSC.data(s.slice(0, 10)); return `${t.num} ${t.mes.slice(0, 3)}, ${s.slice(11)}`; };
+  function listar() {
+    const v = vivos(), livres = v.filter(k => !ficha(k.id).usos?.length).length;
+    $('contagem').textContent = `${v.length} ${v.length === 1 ? 'conceito' : 'conceitos'}, ${livres} por usar.${livres <= 3 ? ' Está na altura de criar mais.' : ''}`;
+    $('lista').replaceChildren(...v.map((k, i) => {
+      const f = ficha(k.id), c = el('canvas'); FSC.render(c, k, { dados: E.dados, foto: E.foto, simbolo: E.simbolo, variante: i, formato: 'post', escala: .6 });
+      c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Exemplo do cartaz ${k.nome}`);
+      const acoes = el('div', { className: 'linha' });
+      const g = el('button', { type: 'button', className: 'leve gosto', textContent: 'Mais assim' }); g.setAttribute('aria-pressed', !!f.gosto);
+      g.onclick = async () => { if (!await enviar('gosto', { conceito: k.id, ligar: !f.gosto })) return; f.gosto = !f.gosto; g.setAttribute('aria-pressed', f.gosto); };
+      const a = el('button', { type: 'button', className: 'leve apagar', textContent: 'Apagar' }); a.setAttribute('aria-label', `Apagar ${k.nome}`);
+      const art = el('article', { className: 'con' }, c, el('h3', { textContent: k.nome }), el('p', { textContent: k.resumo }), acoes);
+      acoes.append(g); if (admin()) acoes.append(a); if (f.usos?.length) art.insertBefore(el('p', { className: 'uso', textContent: 'Usado: ' + f.usos.map(dataCurta).join('; ') }), acoes);
+      a.onclick = () => { const m = motivo(k, () => { m.replaceWith(acoes); a.focus(); }); acoes.replaceWith(m); m.querySelector('input').focus(); };
+      return art;
+    }));
+    const ap = FSC.conceitos.filter(k => ficha(k.id).apagado); $('zona-apagados').hidden = !ap.length || !admin();
+    $('apagados').replaceChildren(...ap.map(k => {
+      const b = el('button', { type: 'button', className: 'leve', textContent: 'Recuperar' }); b.setAttribute('aria-label', `Recuperar ${k.nome}`);
+      b.onclick = async () => { if (await enviar('recuperar', { conceito: k.id })) { delete ficha(k.id).apagado; listar(); } };
+      return el('li', {}, el('div', {}, el('strong', { textContent: k.nome }), el('p', { className: 'dica', textContent: 'Motivo: ' + ficha(k.id).apagado.motivo })), b);
+    }));
+  }
+  function motivo(k, fechar) {
+    const s = el('fieldset', { className: 'motivo' }, el('legend', { textContent: 'Porque é que não serve?' }));
+    const outro = el('input', { placeholder: 'Escreve o motivo', maxLength: 200 }); outro.hidden = true; outro.setAttribute('aria-label', 'Motivo');
+    const ok = el('button', { type: 'button', className: 'perigo', textContent: 'Apagar conceito', disabled: true }); let m = '';
+    const rever = () => ok.disabled = !(m === 'outro' ? outro.value.trim() : m);
+    for (const x of [...MOTIVOS, 'outro']) { const r = el('input', { type: 'radio', name: 'm-' + k.id }); r.onchange = () => { m = x; outro.hidden = x !== 'outro'; if (x === 'outro') outro.focus(); rever(); }; s.append(el('label', {}, r, x === 'outro' ? 'Outro motivo' : x)); }
+    outro.oninput = rever;
+    ok.onclick = async () => { const t = m === 'outro' ? outro.value.trim() : m; ok.disabled = true; if (await enviar('apagar', { conceito: k.id, motivo: t })) { ficha(k.id).apagado = { motivo: t }; listar(); } else ok.disabled = false; };
+    const n = el('button', { type: 'button', className: 'leve', textContent: 'Cancelar' }); n.onclick = fechar;
+    s.append(outro, el('div', { className: 'linha' }, ok, n)); return s;
+  }
+  let to = 0; $('orientacoes').maxLength = 4000;
+  const gravarOr = async () => { clearTimeout(to); to = 0; const v = $('orientacoes').value; if (v === E.orientacoes) return; if (await enviar('orientacoes', { valor: v })) { E.orientacoes = v; avisar('Orientações guardadas.'); } };
+  $('orientacoes').oninput = () => { clearTimeout(to); to = setTimeout(gravarOr, 1500); }; $('orientacoes').onblur = gravarOr;
+
+  // ---------- arranque ----------
+  mostrarDados();
+  const img = new Image(); img.src = 'img/simbolo.png';
+  const pronto = Promise.all([img.decode().then(() => E.simbolo = FSC.prepararSimbolo(img)).catch(() => {}), ...['Cond', 'Larga', 'Texto', 'Forte', 'Mono', 'Mono Forte'].map(f => document.fonts.load(`40px "FSC ${f}"`, 'aéç').catch(() => {}))]);
+  window.Cartazes = {
+    ver, eu: () => E.eu,
+    async arrancar(e) {
+      E.eu = e.eu; E.banco = {}; E.orientacoes = e.config.orientacoes || ''; E.layout = e.config.layout_aniversario || null; $('orientacoes').value = E.orientacoes;
+      for (const x of e.apagados) ficha(x.conceito).apagado = { motivo: x.motivo }; for (const g of e.gostos) ficha(g).gosto = true; for (const u of e.usos) (ficha(u.conceito).usos ||= []).push(u.jogo);
+      await pronto; E.propostas = []; ver('criar');
+    }
+  };
+}

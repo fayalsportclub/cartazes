@@ -1,0 +1,2 @@
+ort.mjs, ort.wasm: ONNX Runtime Web 1.31.1, Microsoft, licença MIT.
+modelo-*.bin: ISNet general use (projeto DIS, Xuebin Qin), licença Apache 2.0, pesos comprimidos em int8.

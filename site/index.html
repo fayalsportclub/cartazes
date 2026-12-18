@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Cartazes do Fayal Sport Club</title>
+<meta name="claude:search" content="Gerador de cartazes de jogo do Fayal Sport Club. Preenche-se o jogo, carrega-se uma foto e a app propõe três cartazes diferentes em verde e branco, para descarregar em PNG. Tem também um banco de conceitos para avaliar e apagar.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://rtpnvhjddmcjmomztens.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/simbolo.png">
+<link rel="stylesheet" href="fontes.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<section id="porta" hidden>
+  <div id="parede" aria-hidden="true"></div>
+  <div class="cartao">
+    <img src="img/simbolo.png" alt="Símbolo do Fayal Sport Club" width="62" height="87">
+    <form id="f-entrar" novalidate>
+      <h1>Cartazes</h1>
+      <label for="utilizador">Utilizador</label>
+      <input id="utilizador" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="senha">Palavra-passe</label>
+      <input id="senha" type="password" autocomplete="current-password">
+      <p class="erro" id="erro-entrada" role="alert"></p>
+      <button type="submit" class="forte">Entrar</button>
+      <p class="dica">Esqueceste a palavra-passe? Pede um link novo ao administrador.</p>
+    </form>
+    <form id="f-convite" novalidate hidden>
+      <h1 id="convite-nome">A abrir o convite…</h1>
+      <p id="convite-txt" class="dica"></p>
+      <div id="convite-campos" hidden>
+        <p>O teu utilizador é <strong id="convite-user"></strong>. Escolhe a palavra-passe com que vais entrar.</p>
+        <input id="convite-u" autocomplete="username" class="oculto" tabindex="-1" aria-hidden="true" readonly>
+        <label for="nova">Palavra-passe, com 10 ou mais caracteres</label>
+        <input id="nova" type="password" autocomplete="new-password">
+        <label for="nova2">Repete a palavra-passe</label>
+        <input id="nova2" type="password" autocomplete="new-password">
+        <p class="erro" id="erro-convite" role="alert"></p>
+        <button type="submit" class="forte">Guardar e entrar</button>
+      </div>
+      <button type="button" class="leve" id="voltar-entrar" hidden>Ir para a entrada</button>
+    </form>
+  </div>
+</section>
+<header>
+  <img src="img/simbolo.png" alt="" width="34" height="48">
+  <h1>Cartazes</h1>
+  <nav aria-label="Secções">
+    <button type="button" id="ir-criar" aria-current="page">Jogos</button>
+    <button type="button" id="ir-aniv">Aniversários</button>
+    <button type="button" id="ir-conceitos">Conceitos</button>
+  </nav>
+  <div class="conta">
+    <button type="button" id="conta" aria-haspopup="true" aria-expanded="false"></button>
+    <div id="menu-conta" hidden>
+      <strong id="conta-nome"></strong><span id="conta-papel" class="dica"></span>
+      <button type="button" id="ir-utilizadores" class="so-admin">Utilizadores</button>
+      <button type="button" id="sair">Sair</button>
+    </div>
+  </div>
+</header>
+
+<main id="criar">
+  <section class="palco" aria-label="Propostas de cartaz">
+    <div class="barra">
+      <div class="seg" role="group" aria-label="Formato">
+        <button type="button" data-formato="post" aria-pressed="true">Publicação</button>
+        <button type="button" data-formato="story" aria-pressed="false">Story</button>
+      </div>
+      <button type="button" id="outras" class="leve">Outras 3 propostas</button>
+      <button type="button" id="mudar-layout" class="leve" hidden>Mudar layout</button>
+    </div>
+    <div id="propostas" class="propostas"></div>
+    <div class="mesa" id="mesa">
+      <div class="frase">
+        <label for="frase">Frase <span id="qual"></span></label>
+        <div class="linha"><input id="frase" maxlength="70" autocomplete="off"><button type="button" id="outra-frase" class="leve">Outra frase</button></div>
+      </div>
+      <button type="button" id="cores" class="leve">Trocar versão</button>
+      <button type="button" id="fixar" class="leve" hidden>Usar toda a época</button>
+      <button type="button" id="descarregar" class="forte">Descarregar PNG</button>
+    </div>
+    <p id="aviso" role="status"></p>
+  </section>
+
+  <form class="ficha" id="ficha" novalidate>
+    <div id="ficha-aniv" class="grupo" hidden>
+      <h2>Quem faz anos</h2>
+      <label for="nome">Nome</label>
+      <input id="nome" autocomplete="off" maxlength="40" placeholder="Primeiro e último nome">
+      <p class="erro" id="erro-nome" hidden>Escreve o nome para descarregares o cartaz.</p>
+      <label for="papel">Escalão ou função</label>
+      <input id="papel" list="papeis" autocomplete="off" maxlength="40" placeholder="Ex.: Juvenis, Treinador, Sócio">
+      <label for="dia">Dia do aniversário</label>
+      <input id="dia" type="date">
+      <p class="dica">O cartaz mostra o dia e o mês, nunca a idade.</p>
+    </div>
+    <div id="ficha-jogo" class="grupo">
+    <h2>O jogo</h2>
+    <label for="escalao">Escalão</label>
+    <select id="escalao"></select>
+    <label for="competicao">Prova</label>
+    <input id="competicao" list="competicoes" autocomplete="off" placeholder="Ex.: Campeonato AFH, 1.ª jornada">
+    <div class="seg local" role="group" aria-label="Local">
+      <button type="button" data-casa="1">Em casa</button><button type="button" data-casa="0">Fora</button>
+    </div>
+    <label for="adversario">Adversário</label>
+    <input id="adversario" list="clubes" autocomplete="off" placeholder="Ex.: FC Flamengos">
+    <p class="erro" id="erro-adv" hidden>Indica o adversário para descarregares o cartaz.</p>
+    <div class="par">
+      <div><label for="data">Data</label><input id="data" type="date"></div>
+      <div><label for="hora">Hora</label><input id="hora" type="time"></div>
+    </div>
+    <label for="campo">Campo</label>
+    <input id="campo" list="campos" autocomplete="off">
+    </div>
+
+    <h2>A foto</h2>
+    <label class="largar" id="largar" for="ficheiro">
+      <strong>Carregar foto</strong>
+      <span>JPG ou PNG. Um PNG sem fundo também resulta.</span>
+    </label>
+    <input id="ficheiro" type="file" accept="image/*" class="oculto">
+    <div id="enquadrar" hidden>
+      <p class="dica">Toca na cara que deve ficar em destaque. Vale para todos os cartazes.</p>
+      <div id="mira" tabindex="0" role="application" aria-label="Ponto de destaque da foto. Usa as setas para o mover."><canvas id="mini"></canvas><i></i></div>
+      <div id="sem-fundo">
+        <label class="interruptor"><input type="checkbox" id="fundo" role="switch"><i></i><span>Tirar o fundo</span></label>
+        <div id="progresso" hidden><b></b></div>
+        <p class="dica" id="nota-fundo" role="status">A foto não sai do teu aparelho.</p>
+      </div>
+      <label for="zoom">Aproximar</label>
+      <input id="zoom" type="range" min="1" max="2.5" step="0.05" value="1">
+      <div class="linha"><label for="ficheiro" class="leve botao">Mudar foto</label><button type="button" id="tirar" class="leve">Tirar foto</button></div>
+    </div>
+    <p id="nota-foto" class="dica" role="status"></p>
+
+    <datalist id="papeis"></datalist><datalist id="clubes"></datalist><datalist id="competicoes"></datalist><datalist id="campos"></datalist>
+  </form>
+</main>
+
+<main id="conceitos" hidden>
+  <div class="topo-conceitos">
+    <div><h2>Banco de conceitos</h2><p id="contagem"></p></div>
+    <div class="orientar so-admin"><label for="orientacoes">Orientações para os próximos conceitos</label>
+      <textarea id="orientacoes" rows="3" placeholder="Ex.: menos telemóveis, mais coisas do Faial"></textarea></div>
+  </div>
+  <div id="lista" class="lista"></div>
+  <section id="zona-apagados" hidden><h2>Apagados</h2><ul id="apagados"></ul></section>
+</main>
+
+<main id="utilizadores" hidden>
+  <div class="colunas">
+    <section>
+      <h2>Utilizadores</h2>
+      <ul id="tabela-u"></ul>
+    </section>
+    <form id="f-novo" novalidate>
+      <h2>Novo utilizador</h2>
+      <label for="novo-nome">Nome</label><input id="novo-nome" maxlength="80" autocomplete="off">
+      <label for="novo-user">Nome de utilizador</label><input id="novo-user" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <fieldset><legend>Perfil</legend>
+        <label><input type="radio" name="novo-papel" value="basico" checked><span><strong>Básico</strong>Cria e descarrega cartazes.</span></label>
+        <label><input type="radio" name="novo-papel" value="admin"><span><strong>Administrador</strong>Também apaga conceitos, dá orientações e gere utilizadores.</span></label>
+      </fieldset>
+      <button type="submit" class="forte">Criar utilizador</button>
+      <div id="caixa-link" hidden>
+        <label for="link">Link para <span id="link-nome"></span></label>
+        <div class="linha"><input id="link" readonly><button type="button" id="copiar" class="leve">Copiar link</button></div>
+        <p class="dica">Envia-o só a esta pessoa. Serve uma vez e dura 7 dias. É ela que escolhe a palavra-passe.</p>
+      </div>
+    </form>
+  </div>
+  <section id="zona-registo" hidden><h2>Últimos cartazes descarregados</h2><ul id="registo"></ul></section>
+</main>
+<div id="toast" role="status" hidden></div>
+
+<script src="motor.js"></script>
+<script src="conceitos/deu-match.js"></script>
+<script src="conceitos/modo-bancada.js"></script>
+<script src="conceitos/erro-404.js"></script>
+<script src="conceitos/encomenda.js"></script>
+<script src="conceitos/talao.js"></script>
+<script src="conceitos/chamada.js"></script>
+<script src="conceitos/aniversarios.js"></script>
+<script src="sessao.js"></script>
+<script src="app.js"></script>
+<script src="contas.js"></script>
+</body>
+</html>
