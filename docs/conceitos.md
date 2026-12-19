@@ -28,7 +28,7 @@ A equipa inicial (onze, ou nove no futebol 9) e o resultado estão em `site/conc
 - Cada conceito parte de um objeto ou formato reconhecível à primeira vista. Evitar repetir a piada do sofá e ideias de telemóvel, que já abundam.
 
 ## Faixa dos patrocinadores
-Cada cartaz pode ter até 5 logótipos numa faixa branca, desenhada pelo motor; quem faz o cartaz escolhe quais vão. Com faixa, o conceito tem menos altura: no 4:5, `p.H` e `p.base` encolhem; no 9:16, `p.base` sobe e `p.aperto` fica `true`. Usar sempre `p.topo`, `p.base` e `p.H`, nunca alturas fixas, e rever **com e sem** `"patrocinadores": 5` nos dados da ferramenta, nos dois formatos.
+Cada cartaz pode ter até 5 logótipos numa faixa branca, desenhada pelo motor; quem faz o cartaz escolhe quais vão. Com faixa, o conceito tem menos altura: no 4:5, `p.H` e `p.base` encolhem; no 9:16, `p.base` sobe e `p.aperto` fica `true`. Usar sempre `p.topo`, `p.base` e `p.H`, nunca alturas fixas (com 1 ou 2 patrocinadores a faixa do 4:5 é mais alta, 168 em vez de 126, e `p.H` desce para 1182), e rever **também com 1**, **com e sem** `"patrocinadores": 5` nos dados da ferramenta, nos dois formatos.
 
 ## Quando um conceito conta como usado
 Descarregar ou enviar um cartaz de jogo marca o conceito como usado, a partir de 25 de dezembro de 2026. Os usos anteriores foram testes e não contam (`CONTA_DESDE` em `site/app.js` e na função `cartazes`).

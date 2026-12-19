@@ -15,6 +15,7 @@ FSC.conceito({
     faixa(540, p.H * .5, p.story ? 62 : 54);
     const lh = p.aperto ? 1290 : p.story ? 1400 : 1196, lw = 920;
     rodar(c, 540, p.aperto ? 836 : p.H / 2, -2.5, () => {
+      if (!p.story && p.H < 1200) c.scale(p.H / 1224, p.H / 1224); // faixa mais alta, com 1 ou 2 patrocinadores
       const x = -lw / 2, y = -lh / 2;
       sombra(c, 50, 20, .35); caixa(c, x, y, lw, lh, 20); c.fillStyle = COR.branco; c.fill(); semSombra(c);
       c.save(); caixa(c, x, y, lw, lh, 20); c.clip();

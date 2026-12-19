@@ -23,9 +23,10 @@ FSC.conceito({
       c.save(); c.translate(cw / 2 - 34, -ch / 2 + 66); c.rotate(.2); sombra(c, 24, 8, .3); c.fillStyle = COR.branco; c.beginPath(); c.arc(0, 0, 74, 0, 7); c.fill(); semSombra(c);
       c.fillStyle = COR.rubro; c.beginPath(); c.moveTo(0, 40); c.bezierCurveTo(-62, -2, -40, -48, 0, -18); c.bezierCurveTo(40, -48, 62, -2, 0, 40); c.fill(); c.restore();
     });
-    const ye = par(c, p.equipa, 54, y0 + deu.t * .70 + 66, { f: 'bd', t: 42, max: 345, linhas: 2, cor: tinta, e: 1.12 });
-    if (p.prova) par(c, p.prova, 54, ye + 6, { f: 'tx', t: 38, max: 345, linhas: 2, cor: tinta, e: 1.15 });
-    par(c, p.frase, 54, infoY - 372, { f: 'bd', t: 50, max: 350, linhas: 5, base: 'baixo', cor: tinta, e: 1.12 });
+    const baixo = p.H < 1200, li = baixo ? 1 : 2; // faixa alta de patrocinadores: menos linhas
+    const ye = par(c, p.equipa, 54, y0 + deu.t * .70 + 66, { f: 'bd', t: 42, max: 345, linhas: li, cor: tinta, e: 1.12 });
+    if (p.prova) par(c, p.prova, 54, ye + 6, { f: 'tx', t: 38, max: 345, linhas: baixo && p.prova.length < 22 ? 1 : 2, cor: tinta, e: 1.15 });
+    par(c, p.frase, 54, infoY - (baixo ? 344 : 372), { f: 'bd', t: baixo ? 44 : 50, max: 350, linhas: baixo ? 3 : 5, base: 'baixo', cor: tinta, e: 1.12 });
     sombra(c, 34, 6, claro ? 0 : .35);
     if (claro) { c.lineJoin = 'round'; c.lineWidth = 26; c.strokeStyle = COR.branco; const m = txt(c, 'MATCH', 0, 0, { f: 'xc', t: 400, encher: 976, medir: 1 }); c.textAlign = 'left'; c.strokeText('MATCH', 50, infoY - 34); }
     txt(c, 'MATCH', 50, infoY - 34, { f: 'xc', t: 400, encher: 976, cor: tinta }); semSombra(c);

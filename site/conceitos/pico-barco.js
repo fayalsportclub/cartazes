@@ -13,7 +13,7 @@ FSC.conceito({
     c.fillStyle = esc ? COR.verde : '#a3d3bd'; montanha(1010, mar + 30, p.story ? 560 : 430);
     onda(mar - 70, 30, 0, esc ? COR.folha : '#5fb593');
     // barco de papel
-    const s = p.story ? 1.12 : p.H < 1350 ? .84 : 1, bx = 500, by = mar - 4;
+    const s = p.story ? 1.12 : p.H < 1200 ? .76 : p.H < 1350 ? .84 : 1, bx = 500, by = mar - 4;
     rodar(c, bx, by, -4, () => {
       c.scale(s, s);
       if (p.foto?.recorte) foto(c, p, -250, -620, 500, 520, { aperto: 1.2, solto: true });
