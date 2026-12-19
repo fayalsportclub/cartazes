@@ -14,20 +14,20 @@
   /* No aparelho fica só o rascunho do último jogo. Tudo o resto está na base de dados do clube. */
   const guarda = {
     ler() { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; } },
-    gravar() { try { localStorage.setItem(CHAVE, JSON.stringify({ dados: E.jogo, patrocinios: E.patrocinios })); } catch { /* sem armazenamento, a app funciona na mesma */ } }
+    gravar() { try { localStorage.setItem(CHAVE, JSON.stringify({ dados: E.jogo })); } catch { /* sem armazenamento, a app funciona na mesma */ } }
   };
   const lido = guarda.ler();
   const E = {
     modo: 'jogo', layout: null, aniv: { nome: '', papel: '', data: iso(new Date()), casa: true },
     jogo: { escalao: lido.dados?.equipa === 'f' ? ESCALOES[1] : ESCALOES[0], casa: true, adversario: '', competicao: 'Campeonato AFH', data: proximoDomingo(), hora: '15:00', campo: CASA, ...lido.dados },
-    planteis: {}, patrocinios: lido.patrocinios || {}, banco: {}, orientacoes: '', eu: null,
+    planteis: {}, banco: {}, orientacoes: '', eu: null,
     fotos: {}, get dados() { return this.modo === 'aniv' ? this.aniv : this.jogo; }, get foto() { return this.fotos[this.modo] || null; }, set foto(v) { this.fotos[this.modo] = v; },
     simbolo: null, formato: 'post', propostas: [], sel: 0
   };
   const aniv = () => E.modo === 'aniv';
   /* Um jogo com data passada abre já no resultado, durante uma semana. Depois disso, começa-se outro. */
   const haDias = s => Math.round((new Date(iso(new Date())) - new Date(s)) / 864e5);
-  const LIMPAR = { golos: '', golosAdv: '', marcadores: '', nota: '', onze: '', suplentes: '' };
+  const LIMPAR = { golos: '', golosAdv: '', marcadores: '', nota: '', onze: '', suplentes: '', patros: null };
   E.momento = 'anuncio'; let jogado = null;
   if (haDias(E.jogo.data) > 0) { if (E.jogo.adversario && haDias(E.jogo.data) <= 7) E.momento = 'resultado'; else Object.assign(E.jogo, LIMPAR, { data: proximoDomingo() }); }
   const fixo = () => !aniv() && E.momento !== 'anuncio';
@@ -195,10 +195,10 @@
     const auto = campoAuto(), livre = !E.dados.campo || E.dados.campo === auto;
     if ((k === 'data' || k === 'hora') && !e.target.value) return;
     E.dados[k] = e.target.value.trimStart(); if (k === 'adversario') E.dados.referencia = ''; // deixou de ser o jogo que veio da FSC Digital
-    if (k === 'adversario') { for (const g of ['golos', 'golosAdv', 'marcadores', 'nota']) $(g).value = E.jogo[g] = ''; $('r-adv').textContent = E.jogo.adversario || 'Adversário'; if (E.momento === 'resultado') marcadores(); $('adversario').removeAttribute('aria-invalid'); $('erro-adv').hidden = true; if (!E.dados.casa && livre) { E.dados.campo = campoAuto(); $('campo').value = E.dados.campo; } }
+    if (k === 'adversario') { E.jogo.patros = null; window.Patrocinadores?.mostrar(); for (const g of ['golos', 'golosAdv', 'marcadores', 'nota']) $(g).value = E.jogo[g] = ''; $('r-adv').textContent = E.jogo.adversario || 'Adversário'; if (E.momento === 'resultado') marcadores(); $('adversario').removeAttribute('aria-invalid'); $('erro-adv').hidden = true; if (!E.dados.casa && livre) { E.dados.campo = campoAuto(); $('campo').value = E.dados.campo; } }
     mudou(pico);
   });
-  $('escalao').onchange = e => { gravarPl(); E.dados.escalao = e.target.value; E.jogo.tatica = sistemaBase(); E.jogo.onze = E.jogo.suplentes = E.jogo.marcadores = E.jogo.treinador = ''; for (const k of EXTRA) $(k).value = E.jogo[k] || ''; if (!permite(E.momento)) { E.momento = 'anuncio'; mostrarMomento(); mostrarPico(); guarda.gravar(); propor(); return; } mostrarMomento(); guarda.gravar(); E.propostas.every(p => serve(con(p.id))) ? desenhar() : propor(); };
+  $('escalao').onchange = e => { gravarPl(); E.dados.escalao = e.target.value; E.jogo.patros = null; E.jogo.tatica = sistemaBase(); E.jogo.onze = E.jogo.suplentes = E.jogo.marcadores = E.jogo.treinador = ''; for (const k of EXTRA) $(k).value = E.jogo[k] || ''; if (!permite(E.momento)) { E.momento = 'anuncio'; mostrarMomento(); mostrarPico(); guarda.gravar(); propor(); return; } mostrarMomento(); guarda.gravar(); E.propostas.every(p => serve(con(p.id))) ? desenhar() : propor(); };
   document.querySelectorAll('[data-casa]').forEach(b => b.onclick = () => {
     const c = b.dataset.casa === '1'; if (c === E.dados.casa) return;
     const pico = noPico(E.jogo); delete E.jogo.pico; E.dados.casa = c; E.dados.campo = campoAuto(); mostrarDados(); mudou(pico);
@@ -303,6 +303,7 @@
     const erro = !fixo() ? '' : E.momento === 'resultado' ? (haDias(E.jogo.data) < 0 ? 'A data deste jogo ainda não chegou. Confirma-a antes de publicares o resultado.' : !/^\d+$/.test(E.jogo.golos || '') || !/^\d+$/.test(E.jogo.golosAdv || '') ? 'Preenche o resultado das duas equipas.' : '')
       : (n => n === quantos() ? '' : `A equipa tem ${n} ${n === 1 ? 'nome' : 'nomes'}. São precisos ${quantos()}.`)(FSC.lista(E.jogo.onze).length);
     if (erro) { $('erro-momento').textContent = erro; $('erro-momento').hidden = false; $('erro-momento').scrollIntoView({ block: 'center' }); return true; }
+    if (!aniv() && window.Patrocinadores?.porEscolher()) return true;
     return false;
   };
   const contaUso = () => iso(new Date()) >= CONTA_DESDE;
@@ -422,12 +423,14 @@
   const img = new Image(); img.src = 'img/simbolo.png';
   const pronto = Promise.all([img.decode().then(() => E.simbolo = FSC.prepararSimbolo(img)).catch(() => {}), ...['Cond', 'Larga', 'Texto', 'Forte', 'Mono', 'Mono Forte'].map(f => document.fonts.load(`40px "FSC ${f}"`, 'aéç').catch(() => {}))]);
   window.Cartazes = {
-    escalao: () => E.jogo.escalao, patrocinados: l => { if (l) { E.patrocinios[E.jogo.escalao] = l; guarda.gravar(); } if (l !== undefined) desenhar(); return E.patrocinios[E.jogo.escalao]; },
+    escalao: () => E.jogo.escalao, momento: () => E.momento,
+    /* patrocinadores deste cartaz: cada um dos três cartazes do jogo tem a sua escolha; sem escolha, undefined */
+    patrocinados: l => { if (l) { E.jogo.patros = { ...E.jogo.patros, [E.momento]: l }; guarda.gravar(); } if (l !== undefined) desenhar(); return E.jogo.patros?.[E.momento]; },
     ver, eu: () => E.eu, semFoto: id => !!con(id)?.semFoto,
     /* cartaz escolhido, congelado, para enviar */
     atual() {
       if (falta() || !E.propostas.length) return null; const p = E.propostas[E.sel];
-      return { tipo: aniv() ? 'aniversario' : 'jogo', conceito: p.id, variante: p.v, frase: fraseDe(p), formato: E.formato, foto: E.foto && { ...E.foto }, dados: { ...E.dados, ...(aniv() ? {} : { patrocinadores: Patrocinadores.doJogo() }) } };
+      return { tipo: aniv() ? 'aniversario' : 'jogo', conceito: p.id, variante: p.v, frase: fraseDe(p), formato: E.formato, foto: E.foto && { ...E.foto }, dados: { ...E.dados, ...(aniv() ? {} : { patros: undefined, patrocinadores: Patrocinadores.doJogo() }) } };
     },
     pintar: (c, a, escala) => FSC.render(c, con(a.conceito), { dados: a.dados, foto: a.foto, simbolo: E.simbolo, frase: a.frase, variante: a.variante, formato: a.formato, escala, patrocinadores: a.tipo === 'jogo' ? window.Patrocinadores?.imagens(a.dados.patrocinadores) : [] }),
     usado(a) {

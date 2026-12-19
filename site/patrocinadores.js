@@ -1,21 +1,26 @@
-/* Patrocinadores: logótipos do clube e os que entram em cada jogo (até 5).
-   Cada um apoia todos os escalões, os seniores, a formação ou um escalão. Os de cada equipa entram sozinhos, até alguém mudar a escolha. */
+/* Patrocinadores: logótipos do clube e os que entram em cada cartaz (até 5).
+   Cada um apoia todos os escalões, os seniores, a formação ou um escalão. A app mostra os da equipa do jogo;
+   quem faz o cartaz escolhe quais vão, e não o consegue guardar nem enviar sem escolher. */
 window.Patrocinadores = (() => {
   const $ = i => document.getElementById(i), el = (t, o = {}, ...f) => { const e = Object.assign(document.createElement(t), o); e.append(...f); return e; };
   const MAX = 5, pedir = (a, d) => Sessao.pedir(a, d, 'cartazes-patrocinadores'); let lista = [], novo = null;
   const PARA = [['todos', 'Todos os escalões'], ['seniores', 'Seniores'], ['formacao', 'Formação'], ...['Seniores masculinos', 'Seniores femininos', 'Juniores', 'Juvenis', 'Iniciados', 'Infantis', 'Benjamins', 'Traquinas', 'Petizes'].map(x => [x, 'Só ' + x.toLowerCase()])];
   const opcoes = (s, v) => { s.append(...PARA.map(([a, b]) => new Option(b, a))); s.value = v; return s; }; opcoes($('patro-para'), 'todos');
   const C = () => window.Cartazes, serve = p => { const e = C().escalao(), s = e.startsWith('Seniores'); return p.para === 'todos' || p.para === e || p.para === (s ? 'seniores' : 'formacao'); }, meus = () => lista.filter(serve);
-  const escolhidos = () => { const l = meus().map(p => p.id), q = C().patrocinados(); return (q ? q.filter(i => l.includes(i)) : l).slice(0, MAX); };
+  const escolhidos = () => { const l = meus().map(p => p.id), q = C().patrocinados(); return (q || []).filter(i => l.includes(i)).slice(0, MAX); };
+  const decidido = () => !!C().patrocinados(), CARTAZ = { anuncio: 'no anúncio', onze: 'na equipa inicial', resultado: 'no resultado' };
+  const escolher = ids => { C().patrocinados(ids); mostrar(); };
   const dos = ids => (ids || []).map(i => lista.find(p => p.id === i)).filter(p => p?.img).slice(0, MAX);
   function mostrar() {
     if (!C()) return; const l = meus(), s = escolhidos(), adm = C().eu()?.papel === 'admin';
-    $('patro-nota').textContent = !l.length ? `Ainda não há patrocinadores para ${C().escalao()}.${adm ? ' Acrescenta-os em baixo.' : ''}` : s.length ? `${s.length} de ${MAX} neste jogo.` : 'Toca nos que apoiam este jogo, até 5.';
+    $('patro-nota').textContent = !l.length ? `Ainda não há patrocinadores para ${C().escalao()}.${adm ? ' Acrescenta-os em baixo.' : ''}` : s.length ? `${s.length} de ${MAX} ${CARTAZ[C().momento()]}.` : decidido() ? 'Este cartaz vai sem patrocinadores.' : `Escolhe os que vão ${CARTAZ[C().momento()]}, até ${MAX}.`;
+    $('patro-nota').classList.remove('erro'); $('patro-atalhos').hidden = !l.length; $('patro-todos').hidden = l.length > MAX || l.length < 2;
+    $('patro-nenhum').setAttribute('aria-pressed', decidido() && !s.length);
     $('patros').replaceChildren(...l.map(p => {
       const n = s.indexOf(p.id), b = el('button', { type: 'button', title: p.nome }, el('img', { src: p.logo, alt: p.nome })); b.setAttribute('aria-pressed', n >= 0); if (n >= 0) b.append(el('b', { textContent: n + 1 }));
       b.onclick = () => {
-        if (n < 0 && s.length >= MAX) { $('patro-nota').textContent = 'Já tens 5 neste jogo. Tira um para pores outro.'; return; }
-        const k = [...$('patros').children].indexOf(b); C().patrocinados(n >= 0 ? s.filter(x => x !== p.id) : [...s, p.id]); mostrar(); $('patros').children[k]?.focus({ preventScroll: true });
+        if (n < 0 && s.length >= MAX) { $('patro-nota').textContent = 'Já tens 5 neste cartaz. Tira um para pores outro.'; return; }
+        const k = [...$('patros').children].indexOf(b); escolher(n >= 0 ? s.filter(x => x !== p.id) : [...s, p.id]); $('patros').children[k]?.focus({ preventScroll: true });
       }; return b;
     }));
     $('patro-lista').replaceChildren(...lista.map(p => {
@@ -53,12 +58,14 @@ window.Patrocinadores = (() => {
     b.disabled = true; $('patro-erro').textContent = '';
     try {
       const r = await pedir('guardar', { nome, logo: novo.logo, para: $('patro-para').value }), p = { id: r.id, nome, logo: novo.logo, para: $('patro-para').value }; await juntar(p); novo = null; $('patro-nome').value = ''; $('patro-novo').hidden = true;
-      const s = escolhidos(); if (serve(p) && C().patrocinados() && s.length < MAX && !s.includes(p.id)) C().patrocinados([...s, p.id]); else C().patrocinados(null); mostrar();
+      mostrar();
     } catch (x) { $('patro-erro').textContent = x.message; } b.disabled = false;
   };
+  $('patro-todos').onclick = () => escolher(meus().map(p => p.id)); $('patro-nenhum').onclick = () => escolher([]);
   async function juntar(p) { const i = new Image(); i.src = p.logo; try { await i.decode(); p.img = i; } catch { /* fica fora do cartaz */ } lista = [...lista.filter(x => x.id !== p.id), p].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')); }
   return {
     mostrar, doJogo: () => escolhidos(),
+    porEscolher() { if (!meus().length || decidido()) return false; const n = $('patro-nota'); n.textContent = 'Falta escolher os patrocinadores deste cartaz. Se não levar nenhum, toca em "Nenhum".'; n.classList.add('erro'); $('zona-patro').scrollIntoView({ block: 'center' }); return true; },
     imagens: ids => dos(ids).map(p => p.img), nomes: ids => dos(ids).map(p => p.nome).join(', ').replace(/, ([^,]*)$/, ' e $1'),
     async entrar() { lista = []; try { for (const p of (await pedir('lista')).lista || []) await juntar(p); } catch { /* os cartazes funcionam sem patrocinadores */ } mostrar(); if (lista.length) C().patrocinados(null); }
   };
