@@ -23,23 +23,26 @@
   function riscas(c, x, y, w, h, a, b, n) { c.fillStyle = a; c.fillRect(x, y, w, h); c.fillStyle = b; for (let i = 0; i < n; i += 2) c.fillRect(x + i * w / n, y, w / n, h); }
 
   FSC.conceito({
-    id: 'titulo-vertical', nome: 'Título vertical', resumo: 'A foto de um lado, o próximo jogo em letra gigante do outro.', linha: 'foto',
+    id: 'titulo-vertical', nome: 'Título vertical', resumo: 'A foto de um lado, as equipas e a hora do outro.', linha: 'foto',
     casa: ['Lugar marcado na bancada.', 'A casa é nossa. Vem enchê-la.', 'Só faltas tu.'], fora: ['Onde joga o Fayal, estamos nós.', 'Vamos juntos.', 'A nossa voz também viaja.'],
     desenhar(c, p) {
-      const X = 456, claro = p.v % 2 === 1, tinta = claro ? COR.verde : COR.branco, fim = p.story ? 1920 : p.H;
-      if (semCenario(p)) riscas(c, 0, 0, X, fim, COR.verde, COR.folha, 4);
-      const gente = cena(c, p, 0, 0, X, fim, { ar: .16, aperto: 2.4 });
+      const X = 700, claro = p.v % 2 === 1, tinta = claro ? COR.verde : COR.branco, fim = p.story ? 1920 : p.H, m = (X + p.W) / 2, larg = p.W - X - 56, y0 = p.topo, y1 = p.base;
+      if (semCenario(p)) riscas(c, 0, 0, X, fim, COR.verde, COR.folha, 6);
+      const gente = cena(c, p, 0, 0, X, fim, { ar: .16, aperto: 1.6 });
       const g = c.createLinearGradient(X, 0, p.W, fim); if (claro) { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e3f1ea'); } else { g.addColorStop(0, COR.verde); g.addColorStop(1, '#00301f'); } c.fillStyle = g; c.fillRect(X, 0, p.W - X, fim);
-      const m = (X + p.W) / 2 + 14, larg = p.W - X - 84, y0 = p.topo, y1 = p.base;
-      const a = y0 + 238, b = y1 - 250, L = b - a, T = [['PRÓXIMO', 0], ['JOGO', 0]].map(([s]) => [s, txt(c, s, 0, 0, { f: 'xc', t: 100, encher: L, medir: 1 }).t]);
-      const alto = T.map(([, t]) => t * .7), vao = 26, k = Math.min(1, larg / (alto[0] + alto[1] + vao)); let x = m - (alto[0] + alto[1] + vao) * k / 2;
-      T.forEach(([s, t], n) => { x += alto[n] * k; rodar(c, x, b - L * (1 - k) / 2, -90, () => txt(c, s, 0, 0, { f: 'xc', t: t * k, cor: tinta })); x += vao * k; });
+      // equipas, de baixo para cima: são elas que têm o peso; «próximo jogo» é só o rótulo
+      const M = s => s.toLocaleUpperCase('pt'), [A, B] = (p.d.casa ? ['Fayal', p.adv] : [p.adv, 'Fayal']).map(M), E = [];
+      [A, B].forEach((s, n) => { let t = 128, l; for (;;) { l = FSC.quebrar(c, s, 'xc', t, larg); if ((l.length < 3 && l.every(q => txt(c, q, 0, 0, { f: 'xc', t, medir: 1 }).w <= larg)) || t < 30) break; t *= .95; } if (n) E.push(['×', 62, 1]); l.forEach((q, i) => E.push([q, t, 0, i && /[ÀÁÂÃÉÊÍÓÔÕÚ]/.test(q) ? t * .16 : 0])); });
+      const alt = E.reduce((u, [, t, , g = 0]) => u + t * .7 + 20 + g, -20), b = y1 - 178 - alt - 44, a = y0 + 250;
+      const L = b - a, t = Math.min(88, 100 * L / txt(c, 'PRÓXIMO JOGO', 0, 0, { f: 'xc', t: 100, medir: 1 }).w), w = txt(c, 'PRÓXIMO JOGO', 0, 0, { f: 'xc', t, medir: 1 }).w;
       if (gente) { sombra(c, 40, 0, .35); gente(0, p.W); semSombra(c); degrade(c, X, b - 16, p.W - X, 38, claro ? '238,247,242' : '0,70,47', 0, 1); c.fillStyle = claro ? '#eef7f2' : '#00462f'; c.fillRect(X, b + 21, p.W - X, fim - b); }
+      rodar(c, m + t * .35, b - (L - w) / 2, -90, () => txt(c, 'PRÓXIMO JOGO', 0, 0, { f: 'xc', t, cor: tinta }));
       degrade(c, 0, y1 - 250, X, fim - y1 + 250, '0,40,26', 0, .85);
-      simbolo(c, p, m, y0 + 62, 138); par(c, p.comp, m, y0 + 172, { f: 'bd', t: 33, max: larg, linhas: 2, a: 'center', cor: tinta });
-      txt(c, p.t.hora, m, y1 - 126, { f: 'xc', t: 130, a: 'center', max: larg, cor: claro ? COR.verde : COR.ouro }); txt(c, p.jogo, m, y1 - 72, { f: 'bd', t: 44, a: 'center', max: larg, cor: tinta });
-      txt(c, Cap(p.t.longa), m, y1 - 30, { f: 'tx', t: 34, a: 'center', max: larg, cor: tinta }); txt(c, p.campo, m, y1 + 8, { f: 'tx', t: 32, a: 'center', max: larg, cor: tinta });
-      par(c, p.frase, 44, y1, { f: 'bd', t: 40, max: X - 84, linhas: 3, base: 'baixo', e: 1.12 });
+      simbolo(c, p, m, y0 + 62, 138); par(c, p.comp, m, y0 + 172, { f: 'bd', t: 31, max: larg, linhas: 2, a: 'center', cor: tinta });
+      let y = b + 44; E.forEach(([q, k, x, g = 0]) => { y += k * .7 + g; txt(c, q, m, y, { f: 'xc', t: k, a: 'center', max: larg, cor: x ? (claro ? COR.folha : COR.ouro) : tinta }); y += 20; });
+      txt(c, p.t.hora, m, y1 - 78, { f: 'xc', t: 96, a: 'center', max: larg, cor: claro ? COR.folha : COR.ouro });
+      txt(c, Cap(p.t.longa), m, y1 - 30, { f: 'tx', t: 32, a: 'center', max: larg, cor: tinta }); par(c, p.campo, m, y1 + 8, { f: 'tx', t: 30, a: 'center', max: larg, linhas: 1, cor: tinta });
+      par(c, p.frase, 44, y1, { f: 'bd', t: 40, max: FSC.quebrar(c, p.frase, 'bd', 40, X - 84).length > 1 ? 440 : X - 84, linhas: 3, base: 'baixo', e: 1.12 });
     }
   });
 

@@ -16,7 +16,7 @@ Um ficheiro em `site/conceitos/<id>.js`, carregado em `site/index.html` **antes*
 Os ficheiros antigos **não se apagam**: há cartazes enviados que dependem deles.
 
 ## Linha fotográfica
-Pedida pelo Sandro a 19/12/2026, com cartazes de grandes clubes como referência: a foto manda, letra gigante, pouco texto, muito ar. Estão em `site/conceitos/fotograficos.js` (Título vertical, Foto inteira, Letra gigante, Selo dos correios). São permanentes: **não se criam substitutos para eles, mesmo que já usados**. Dos conceitos novos de cada semana, pelo menos um deve seguir esta linha, com `linha: 'foto'` e `proposta`. Servem de referência de estilo, nunca para copiar o cartaz de outro clube.
+Pedida pelo Sandro a 19/12/2026, com cartazes de grandes clubes como referência: a foto manda, letra gigante, pouco texto, muito ar. Estão em `site/conceitos/fotograficos.js` (Título vertical, Foto inteira, Letra gigante, Selo dos correios). São permanentes: **não se criam substitutos para eles, mesmo que já usados**. Dos conceitos novos de cada semana, pelo menos um deve seguir esta linha, com `linha: 'foto'` e `proposta`. Correção do Sandro no mesmo dia: a foto ocupa cerca de dois terços e «PRÓXIMO JOGO» é só um rótulo discreto; nunca deve ser o maior elemento do cartaz. O destaque é da foto e das equipas. Servem de referência de estilo, nunca para copiar o cartaz de outro clube.
 
 Quando a app tira o fundo, `p.foto` traz também `original` (a fotografia inteira) e `corte` (`[x, y, largura, altura]` da pessoa na original): dá para pôr a pessoa à frente das letras com o cenário atrás. Na ferramenta de revisão é a foto `o`.
 
