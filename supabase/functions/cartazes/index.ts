@@ -18,6 +18,7 @@ const hash = async (s: string) => [...new Uint8Array(await crypto.subtle.digest(
 const codigo = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 // Até aqui foram testes: estes usos não marcam conceitos como usados (igual em site/app.js).
 const CONTA_DESDE = "2026-12-25";
+const ESCALOES = ["Seniores masculinos", "Seniores femininos", "Juniores", "Juvenis", "Iniciados", "Infantis", "Benjamins", "Traquinas", "Petizes"];
 // deno-lint-ignore no-explicit-any
 type Eu = any;
 
@@ -107,7 +108,7 @@ const ACOES: Record<string, { admin?: boolean; f: (eu: Eu, c: Eu) => Promise<unk
   aprovar: { admin: true, f: async (eu, c) => { await sql`insert into cartazes.aprovados (conceito, por) values (${texto(c.conceito, 60, 1)}, ${eu.id}) on conflict do nothing`; return {}; } },
   recuperar: { admin: true, f: async (_, c) => { await sql`delete from cartazes.apagados where conceito = ${texto(c.conceito, 60, 1)}`; return {}; } },
   orientacoes: { admin: true, f: async (eu, c) => { await registarConfig(eu, "orientacoes", texto(c.valor, 4000)); return {}; } },
-  plantel: { admin: true, f: async (eu, c) => { if (!["Seniores masculinos", "Seniores femininos"].includes(c.escalao)) throw new Erro(400, "O plantel é só para seniores."); await registarConfig(eu, "plantel:" + c.escalao, texto(c.valor, 2500)); return {}; } },
+  plantel: { admin: true, f: async (eu, c) => { if (!ESCALOES.includes(c.escalao)) throw new Erro(400, "Este escalão não tem plantel."); await registarConfig(eu, "plantel:" + c.escalao, texto(c.valor, 2500)); return {}; } },
   layout: { admin: true, f: async (eu, c) => { await registarConfig(eu, "layout_aniversario", texto(c.valor, 60)); return {}; } },
   utilizadores: { admin: true, f: async () => ({
     lista: await sql`select id, nome, username, papel, ativo, protegido, auth_id is not null as entrou, convite_ate > now() as convite_valido, ultima_entrada from cartazes.utilizadores order by ativo desc, nome`,

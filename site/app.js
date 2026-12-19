@@ -123,12 +123,12 @@
   // ---------- ficha do jogo ----------
   const garantirEscalao = v => { if (v && ![...$('escalao').options].some(o => o.value === v)) $('escalao').append(new Option(v, v)); };
   const EXTRA = ['golos', 'golosAdv', 'marcadores', 'nota', 'onze', 'suplentes', 'treinador', 'tatica'];
-  const futebol = () => !/basquet|v[oó]lei/i.test(E.jogo.escalao), permite = m => m !== 'onze' || (FSC.seniores(E.jogo) && futebol());
-  const quantos = () => FSC.quantos(E.jogo.tatica), sistemaBase = () => /feminin/.test(E.jogo.escalao) ? '3-3-2 (futebol 9)' : FSC.TATICAS[0]; // no Score, as seniores femininas jogam futebol 9
+  const futebol = () => !/basquet|v[oó]lei/i.test(E.jogo.escalao), permite = m => m !== 'onze' || futebol();
+  const quantos = () => FSC.quantos(E.jogo.tatica), sistemaBase = () => { const e = E.jogo.escalao; return /feminin|infantis/i.test(e) ? '3-3-2 (futebol 9)' : /benjamins/i.test(e) ? '3-2-1 (futebol 7)' : /traquinas|petizes/i.test(e) ? '1-2-1 (futebol 5)' : FSC.TATICAS[0]; }; // seniores femininas, infantis e benjamins como no registo de equipas do Score
   function mostrarMomento() {
     const m = E.momento, s = FSC.seniores(E.jogo);
     document.querySelectorAll('[data-momento]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.momento === m); b.disabled = !permite(b.dataset.momento); });
-    $('so-seniores').hidden = s; for (const k of ['resultado', 'onze']) $('f-' + k).hidden = k !== m;
+    $('so-futebol').hidden = futebol(); $('menores').hidden = s; for (const k of ['resultado', 'onze']) $('f-' + k).hidden = k !== m;
     $('z-marcadores').hidden = !s; $('zona-foto').hidden = !aniv() && !!con(m)?.semFoto; $('erro-momento').hidden = true;
     $('r-adv').textContent = E.jogo.adversario || 'Adversário'; $('par-golos').append(...(E.jogo.casa ? [$('g-nos'), $('g-adv')] : [$('g-adv'), $('g-nos')]));
     if (m === 'onze') { $('plantel').value = E.planteis[E.jogo.escalao] || ''; $('z-plantel').open = admin() && !$('plantel').value; $('sem-plantel').hidden = admin() || !!$('plantel').value; fichas(); }
@@ -151,7 +151,7 @@
   function porEquipa(o, s) { E.jogo.onze = $('onze').value = o.join('\n'); E.jogo.suplentes = $('suplentes').value = s.join('\n'); $('erro-momento').hidden = true; fichas(); guarda.gravar(); desenhar(); }
   function fichas() {
     const l = linhas(E.planteis[E.jogo.escalao]), o = linhas(E.jogo.onze), s = linhas(E.jogo.suplentes), d = +(E.jogo.tatica || '4')[0], N = quantos(); $('z-escolher').hidden = !l.length; $('recomecar').hidden = !o.length && !s.length;
-    $('vez').textContent = o.length >= N ? `Equipa completa. Toca nos suplentes${s.length ? ` (${s.length})` : ', se os quiseres mostrar'}.` : !o.length ? 'Toca no guarda-redes.' : o.length <= d ? `Toca no ${o.length}.º de ${d} defesas, da esquerda para a direita.` : `${N - o.length === 1 ? 'Falta 1' : `Faltam ${N - o.length}`}. Médios e depois avançados, da esquerda para a direita.`;
+    $('vez').textContent = o.length >= N ? `Equipa completa. Toca nos suplentes${s.length ? ` (${s.length})` : ', se os quiseres mostrar'}.` : !o.length ? 'Toca no guarda-redes.' : o.length <= d ? d === 1 ? 'Toca no defesa.' : `Toca no ${o.length}.º de ${d} defesas, da esquerda para a direita.` : `${N - o.length === 1 ? 'Falta 1' : `Faltam ${N - o.length}`}. Médios e depois avançados, da esquerda para a direita.`;
     $('escolher').replaceChildren(...l.map(x => {
       const b = document.createElement('button'), no = o.includes(x), su = s.includes(x); b.type = 'button'; b.textContent = x + (su ? ', sup.' : ''); b.setAttribute('aria-pressed', no || su); b.classList.toggle('sup', su);
       b.onclick = () => {

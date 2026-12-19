@@ -17,7 +17,7 @@ Os ficheiros antigos **não se apagam**: há cartazes enviados que dependem dele
 ## Cartazes fixos: não são conceitos
 A equipa inicial (onze, ou nove no futebol 9) e o resultado estão em `site/conceitos/fixos.js`, com um layout único e genérico. **A atualização semanal não lhes mexe, e os usos com `conceito` igual a `onze` ou `resultado` ignoram-se**: não se marcam como usados nem têm substituto.
 - O resultado é sempre sóbrio e igual na vitória, no empate e na derrota, na imagem e na legenda. Sem frases, piadas ou cores que mudem com o marcador.
-- Nomes de jogadores (equipa, suplentes e marcadores) só em seniores. O plantel está na base de dados (`cartazes.config`), nunca neste repositório, que é público. Não há cartaz de convocatória.
+- A equipa inicial existe para todos os escalões de futebol; nos que têm menores, a app lembra que é preciso autorização. Marcadores no resultado só em seniores. O plantel está na base de dados (`cartazes.config`), nunca neste repositório, que é público. Não há cartaz de convocatória.
 
 ## Regras gráficas e de texto
 - Verde e branco dominam. Sem verde-lima. Rosa nunca como cor principal. Dourado e vermelho só em apontamentos.
