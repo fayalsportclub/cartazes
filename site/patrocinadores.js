@@ -6,14 +6,19 @@ window.Patrocinadores = (() => {
   const MAX = 5, pedir = (a, d) => Sessao.pedir(a, d, 'cartazes-patrocinadores'); let lista = [], novo = null;
   const PARA = [['todos', 'Todos os escalões'], ['seniores', 'Seniores'], ['formacao', 'Formação'], ...['Seniores masculinos', 'Seniores femininos', 'Juniores', 'Juvenis', 'Iniciados', 'Infantis', 'Benjamins', 'Traquinas', 'Petizes'].map(x => [x, 'Só ' + x.toLowerCase()])];
   const opcoes = (s, v) => { s.append(...PARA.map(([a, b]) => new Option(b, a))); s.value = v; return s; }; opcoes($('patro-para'), 'todos');
-  const C = () => window.Cartazes, serve = p => { const e = C().escalao(), s = e.startsWith('Seniores'); return p.para === 'todos' || p.para === e || p.para === (s ? 'seniores' : 'formacao'); }, meus = () => lista.filter(serve);
+  const C = () => window.Cartazes, serve = p => p.para === 'todos' || C().escaloes().some(e => p.para === e || p.para === (e.startsWith('Seniores') ? 'seniores' : 'formacao')), meus = () => lista.filter(serve);
   const escolhidos = () => { const l = meus().map(p => p.id), q = C().patrocinados(); return (q || []).filter(i => l.includes(i)).slice(0, MAX); };
-  const decidido = () => !!C().patrocinados(), CARTAZ = { anuncio: 'no anúncio', onze: 'na equipa inicial', resultado: 'no resultado' };
+  const decidido = () => !!C().patrocinados(), CARTAZ = { anuncio: 'no anúncio', onze: 'na equipa inicial', resultado: 'no resultado', agenda: 'na agenda', resultados: 'nos resultados' };
+  const ramoDe = p => (p.ramo || '').trim().toLowerCase(), juntos = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`;
+  /* Só avisa quando dois do mesmo ramo estão escolhidos para o mesmo cartaz. Não impede nada. */
+  const concorrentes = ids => { const g = {}; for (const i of ids) { const p = lista.find(x => x.id === i); if (p && ramoDe(p)) (g[ramoDe(p)] ||= []).push(p); } return Object.values(g).filter(l => l.length > 1).map(l => `${juntos(l.map(p => p.nome))} são concorrentes (${l[0].ramo.trim().toLowerCase()}) e vão no mesmo cartaz.`); };
   const escolher = ids => { C().patrocinados(ids); mostrar(); };
   const dos = ids => (ids || []).map(i => lista.find(p => p.id === i)).filter(p => p?.img).slice(0, MAX);
   function mostrar() {
     if (!C()) return; const l = meus(), s = escolhidos(), adm = C().eu()?.papel === 'admin';
-    $('patro-nota').textContent = !l.length ? `Ainda não há patrocinadores para ${C().escalao()}.${adm ? ' Acrescenta-os em baixo.' : ''}` : s.length ? `${s.length} de ${MAX} ${CARTAZ[C().momento()]}.` : decidido() ? 'Este cartaz vai sem patrocinadores.' : `Escolhe os que vão ${CARTAZ[C().momento()]}, até ${MAX}.`;
+    $('patro-nota').textContent = !l.length ? `${C().escaloes().length ? `Ainda não há patrocinadores para ${Agenda.e(C().momento()) ? 'estes escalões' : C().escaloes()[0]}.` : 'Acrescenta os jogos para veres os patrocinadores.'}${adm && C().escaloes().length ? ' Acrescenta-os em baixo.' : ''}` : s.length ? `${s.length} de ${MAX} ${CARTAZ[C().momento()]}.` : decidido() ? 'Este cartaz vai sem patrocinadores.' : `Escolhe os que vão ${CARTAZ[C().momento()]}, até ${MAX}.`;
+    const av = concorrentes(s); $('patro-aviso').hidden = !av.length; $('patro-aviso').textContent = av.join(' ');
+    $('ramos').replaceChildren(...[...new Set(lista.map(p => (p.ramo || '').trim()).filter(Boolean))].sort().map(v => el('option', { value: v })));
     $('patro-nota').classList.remove('erro'); $('patro-atalhos').hidden = !l.length; $('patro-todos').hidden = l.length > MAX || l.length < 2;
     $('patro-nenhum').setAttribute('aria-pressed', decidido() && !s.length);
     $('patros').replaceChildren(...l.map(p => {
@@ -31,7 +36,9 @@ window.Patrocinadores = (() => {
       };
       const q = opcoes(el('select'), p.para); q.setAttribute('aria-label', `Quem apoia ${p.nome}`);
       q.onchange = async () => { const antes = p.para; try { await pedir('para', { id: p.id, para: q.value }); p.para = q.value; C().patrocinados(null); mostrar(); } catch (e) { $('patro-erro').textContent = e.message; q.value = antes; } };
-      return el('li', {}, el('span', { textContent: p.nome }), q, b);
+      const rm = el('input', { value: p.ramo || '', maxLength: 40, autocomplete: 'off', placeholder: 'Ramo, ex.: Viagens' }); rm.setAttribute('list', 'ramos'); rm.setAttribute('aria-label', `Ramo de ${p.nome}`);
+      rm.onchange = async () => { const antes = p.ramo, v = rm.value.trim(); try { await pedir('ramo', { id: p.id, ramo: v }); p.ramo = v; mostrar(); } catch (e) { $('patro-erro').textContent = e.message; rm.value = antes; } };
+      return el('li', {}, el('span', { textContent: p.nome }), q, b, rm);
     }));
   }
   /* Apara as margens vazias ou brancas, para todos os logótipos ficarem do tamanho certo, e reduz para guardar. */
@@ -57,7 +64,7 @@ window.Patrocinadores = (() => {
     const nome = $('patro-nome').value.trim(), b = $('patro-guardar'); if (!nome) { $('patro-erro').textContent = 'Escreve o nome do patrocinador.'; $('patro-nome').focus(); return; }
     b.disabled = true; $('patro-erro').textContent = '';
     try {
-      const r = await pedir('guardar', { nome, logo: novo.logo, para: $('patro-para').value }), p = { id: r.id, nome, logo: novo.logo, para: $('patro-para').value }; await juntar(p); novo = null; $('patro-nome').value = ''; $('patro-novo').hidden = true;
+      const r = await pedir('guardar', { nome, logo: novo.logo, para: $('patro-para').value, ramo: $('patro-ramo').value.trim() }), p = { id: r.id, nome, logo: novo.logo, para: $('patro-para').value, ramo: $('patro-ramo').value.trim() }; await juntar(p); novo = null; $('patro-nome').value = $('patro-ramo').value = ''; $('patro-novo').hidden = true;
       mostrar();
     } catch (x) { $('patro-erro').textContent = x.message; } b.disabled = false;
   };

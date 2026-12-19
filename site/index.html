@@ -101,6 +101,22 @@
       <p class="dica">O cartaz mostra o dia e o mês, nunca a idade.</p>
     </div>
     <div id="ficha-jogo" class="grupo">
+    <div class="seg ambito" role="group" aria-label="Quantos jogos">
+      <button type="button" data-ambito="jogo">Um jogo</button><button type="button" data-ambito="semana">Fim de semana</button>
+    </div>
+    <div id="f-semana" class="grupo" hidden>
+      <div class="seg momentos" role="group" aria-label="Tipo de cartaz">
+        <button type="button" data-momento="agenda">Agenda</button><button type="button" data-momento="resultados">Resultados</button>
+      </div>
+      <h2>Os jogos</h2>
+      <p id="nota-semana" class="dica"></p>
+      <div id="jogos-semana"></div>
+      <button type="button" id="mais-jogo" class="forte">Acrescentar jogo</button>
+      <button type="button" id="juntar-jogo" class="leve" hidden></button>
+      <button type="button" id="limpar-semana" class="leve apagar" hidden>Novo fim de semana</button>
+      <p class="erro" id="erro-semana" role="alert" hidden></p>
+    </div>
+    <div id="f-jogo" class="grupo">
     <div class="seg momentos" role="group" aria-label="Tipo de cartaz">
       <button type="button" data-momento="anuncio">Anúncio</button><button type="button" data-momento="onze">Equipa inicial</button><button type="button" data-momento="resultado">Resultado</button>
     </div>
@@ -154,6 +170,7 @@
     </div>
     <p class="erro" id="erro-momento" role="alert" hidden></p>
     </div>
+    </div>
 
     <div id="zona-foto" class="grupo">
     <h2>A foto</h2>
@@ -182,9 +199,11 @@
     <p id="patro-nota" class="dica" role="status"></p>
     <div id="patros" class="patros"></div>
     <div id="patro-atalhos" class="linha" hidden><button type="button" id="patro-todos" class="leve">Todos</button><button type="button" id="patro-nenhum" class="leve">Nenhum</button></div>
+    <p id="patro-aviso" class="nota-menores" role="status" hidden></p>
     <details id="patro-gerir" class="so-admin gaveta"><summary>Acrescentar ou apagar</summary>
       <label for="patro-nome">Nome do patrocinador</label><input id="patro-nome" maxlength="60" autocomplete="off">
       <label for="patro-para">Apoia</label><select id="patro-para"></select>
+      <label for="patro-ramo">Ramo, para avisar quando há concorrentes</label><input id="patro-ramo" list="ramos" maxlength="40" autocomplete="off" placeholder="Ex.: Viagens"><datalist id="ramos"></datalist>
       <div class="linha"><label for="patro-ficheiro" class="leve botao">Carregar logótipo</label><input id="patro-ficheiro" type="file" accept="image/*" class="oculto"></div>
       <p class="dica">Vai aparecer sobre fundo branco. O melhor é um PNG sem fundo, na versão a cores.</p>
       <div id="patro-novo" hidden><img id="patro-previa" alt="Logótipo a guardar"><button type="button" id="patro-guardar" class="forte">Guardar patrocinador</button></div>
@@ -289,7 +308,9 @@
 <script src="conceitos/pico-vigia.js"></script>
 <script src="conceitos/aniversarios.js"></script>
 <script src="conceitos/fixos.js"></script>
+<script src="conceitos/semana.js"></script>
 <script src="sessao.js"></script>
+<script src="agenda.js"></script>
 <script src="app.js"></script>
 <script src="patrocinadores.js"></script>
 <script src="envios.js"></script>

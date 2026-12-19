@@ -21,7 +21,7 @@
     modo: 'jogo', layout: null, aniv: { nome: '', papel: '', data: iso(new Date()), casa: true },
     jogo: { escalao: lido.dados?.equipa === 'f' ? ESCALOES[1] : ESCALOES[0], casa: true, adversario: '', competicao: 'Campeonato AFH', data: proximoDomingo(), hora: '15:00', campo: CASA, ...lido.dados },
     planteis: {}, banco: {}, orientacoes: '', eu: null,
-    fotos: {}, get dados() { return this.modo === 'aniv' ? this.aniv : this.jogo; }, get foto() { return this.fotos[this.modo] || null; }, set foto(v) { this.fotos[this.modo] = v; },
+    fotos: {}, get dados() { return this.modo === 'aniv' ? this.aniv : Agenda.e(this.momento) ? Agenda.dados() : this.jogo; }, get foto() { return this.fotos[this.modo] || null; }, set foto(v) { this.fotos[this.modo] = v; },
     simbolo: null, formato: 'post', propostas: [], sel: 0
   };
   const aniv = () => E.modo === 'aniv';
@@ -30,6 +30,7 @@
   const LIMPAR = { golos: '', golosAdv: '', marcadores: '', nota: '', onze: '', suplentes: '', patros: null };
   E.momento = 'anuncio'; let jogado = null;
   if (haDias(E.jogo.data) > 0) { if (E.jogo.adversario && haDias(E.jogo.data) <= 7) E.momento = 'resultado'; else Object.assign(E.jogo, LIMPAR, { data: proximoDomingo() }); }
+  const semana = () => !aniv() && Agenda.e(E.momento); Agenda.preparar({ escaloes: ESCALOES, clubes: CLUBES, casa: CASA });
   const fixo = () => !aniv() && E.momento !== 'anuncio';
   const ficha = id => E.banco[id] ||= {};
   /* Conceitos da atualização semanal trazem proposta: 'AAAA-MM-DD' e só contam depois de aprovados.
@@ -127,21 +128,25 @@
   const futebol = () => !/basquet|v[oó]lei/i.test(E.jogo.escalao), permite = m => m !== 'onze' || futebol();
   const quantos = () => FSC.quantos(E.jogo.tatica), sistemaBase = () => { const e = E.jogo.escalao; return /feminin|infantis/i.test(e) ? '3-3-2 (futebol 9)' : /benjamins/i.test(e) ? '3-2-1 (futebol 7)' : /traquinas|petizes/i.test(e) ? '1-2-1 (futebol 5)' : FSC.TATICAS[0]; }; // seniores femininas, infantis e benjamins como no registo de equipas do Score
   function mostrarMomento() {
-    const m = E.momento, s = FSC.seniores(E.jogo);
+    const m = E.momento, s = FSC.seniores(E.jogo), sem = Agenda.e(m);
+    $('f-semana').hidden = !sem; $('f-jogo').hidden = sem; document.querySelectorAll('[data-ambito]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.ambito === 'semana') === sem)); if (sem) Agenda.mostrar(m);
     document.querySelectorAll('[data-momento]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.momento === m); b.disabled = !permite(b.dataset.momento); });
     window.Patrocinadores?.mostrar(); $('so-futebol').hidden = futebol(); $('menores').hidden = s; for (const k of ['resultado', 'onze']) $('f-' + k).hidden = k !== m;
     $('menores-golos').hidden = s; if (m === 'resultado') marcadores(); $('zona-foto').hidden = !aniv() && !!con(m)?.semFoto; $('erro-momento').hidden = true;
     $('r-adv').textContent = E.jogo.adversario || 'Adversário'; $('par-golos').append(...(E.jogo.casa ? [$('g-nos'), $('g-adv')] : [$('g-adv'), $('g-nos')]));
     if (m === 'onze') { $('plantel').value = E.planteis[E.jogo.escalao] || ''; $('z-plantel').open = admin() && !$('plantel').value; $('sem-plantel').hidden = admin() || !!$('plantel').value; fichas(); }
   }
+  let doJogo = null; // ao voltar do fim de semana, abre no mesmo cartaz do jogo
   function momento(m) {
     if (m === E.momento || !permite(m)) return;
     // o resultado é de um jogo já feito; os outros cartazes são do próximo
-    if (E.momento === 'resultado' && haDias(E.jogo.data) > 0) { jogado = { data: E.jogo.data, adversario: E.jogo.adversario }; E.jogo.data = proximoDomingo(); }
+    if (Agenda.e(m) || semana()) { if (!semana()) doJogo = E.momento; }
+    else if (E.momento === 'resultado' && haDias(E.jogo.data) > 0) { jogado = { data: E.jogo.data, adversario: E.jogo.adversario }; E.jogo.data = proximoDomingo(); }
     else if (m === 'resultado' && jogado && jogado.adversario === E.jogo.adversario) { E.jogo.data = jogado.data; jogado = null; }
     E.momento = m; mostrarDados(); guarda.gravar(); propor();
   }
   document.querySelectorAll('[data-momento]').forEach(b => b.onclick = () => momento(b.dataset.momento));
+  document.querySelectorAll('[data-ambito]').forEach(b => b.onclick = () => { const s = b.dataset.ambito === 'semana'; if (s === semana()) return; if (s) { momento(Agenda.inicial()); Agenda.atualizar(); } else { Agenda.gravar(); momento(doJogo || 'anuncio'); } });
   $('tatica').append(...FSC.TATICAS.map(x => new Option(x, x))); E.jogo.tatica ||= sistemaBase();
   for (const k of EXTRA) $(k).addEventListener('input', e => {
     if (k === 'golos' || k === 'golosAdv') e.target.value = e.target.value.replace(/\D/g, '');
@@ -184,8 +189,8 @@
     garantirEscalao(E.jogo.escalao);
     for (const k of ['adversario', 'competicao', 'data', 'hora', 'campo', ...EXTRA]) $(k).value = E.jogo[k] || '';
     mostrarMomento();
-    $('escalao').value = E.dados.escalao;
-    document.querySelectorAll('[data-casa]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.casa === '1') === E.dados.casa)); mostrarPico();
+    $('escalao').value = E.jogo.escalao;
+    document.querySelectorAll('[data-casa]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.casa === '1') === E.jogo.casa)); mostrarPico();
   }
   const mostrarPico = () => { $('linha-pico').hidden = E.jogo.casa || E.momento !== 'anuncio'; $('no-pico').checked = noPico(E.jogo); };
   const mudou = antes => { guarda.gravar(); mostrarPico(); (!fixo() && antes !== undefined && antes !== noPico(E.jogo)) ? propor() : desenhar(); };
@@ -299,6 +304,7 @@
   const limpo = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const falta = () => {
     if (aniv() && !E.aniv.nome.trim()) { $('nome').setAttribute('aria-invalid', 'true'); $('erro-nome').hidden = false; $('nome').focus(); return true; }
+    if (semana()) return Agenda.falta() || !!window.Patrocinadores?.porEscolher();
     if (!aniv() && !E.dados.adversario.trim()) { $('adversario').setAttribute('aria-invalid', 'true'); $('erro-adv').hidden = false; $('adversario').focus(); return true; }
     const erro = !fixo() ? '' : E.momento === 'resultado' ? (haDias(E.jogo.data) < 0 ? 'A data deste jogo ainda não chegou. Confirma-a antes de publicares o resultado.' : !/^\d+$/.test(E.jogo.golos || '') || !/^\d+$/.test(E.jogo.golosAdv || '') ? 'Preenche o resultado das duas equipas.' : '')
       : (n => n === quantos() ? '' : `A equipa tem ${n} ${n === 1 ? 'nome' : 'nomes'}. São precisos ${quantos()}.`)(FSC.lista(E.jogo.onze).length);
@@ -368,7 +374,7 @@
   const el = (tag, o = {}, ...f) => { const e = Object.assign(document.createElement(tag), o); e.append(...f); return e; };
   const dataCurta = s => { const t = FSC.data(s.slice(0, 10)); return `${t.num} ${t.mes.slice(0, 3)}, ${s.slice(11)}`; };
   /* Os conceitos do Pico mostram-se sempre com um jogo no Pico. */
-  const exemplo = k => k.soPico && !noPico(E.dados) ? { ...E.dados, casa: false, adversario: 'FC da Madalena', campo: 'Municipal da Madalena' } : E.dados;
+  const exemplo = k => k.soPico && !noPico(E.jogo) ? { ...E.jogo, casa: false, adversario: 'FC da Madalena', campo: 'Municipal da Madalena' } : E.jogo;
   const amostra = (k, i) => { const c = el('canvas'); FSC.render(c, k, { dados: exemplo(k), foto: E.foto, simbolo: E.simbolo, variante: i, formato: 'post', escala: .6 }); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Exemplo do cartaz ${k.nome}`); return c; };
   const contarNovos = () => { const n = admin() ? porAprovar().length : 0; $('conceitos-novos').textContent = n ? ` (${n})` : ''; return n; };
   function listarNovos() {
@@ -423,9 +429,9 @@
   const img = new Image(); img.src = 'img/simbolo.png';
   const pronto = Promise.all([img.decode().then(() => E.simbolo = FSC.prepararSimbolo(img)).catch(() => {}), ...['Cond', 'Larga', 'Texto', 'Forte', 'Mono', 'Mono Forte'].map(f => document.fonts.load(`40px "FSC ${f}"`, 'aéç').catch(() => {}))]);
   window.Cartazes = {
-    escalao: () => E.jogo.escalao, momento: () => E.momento,
-    /* patrocinadores deste cartaz: cada um dos três cartazes do jogo tem a sua escolha; sem escolha, undefined */
-    patrocinados: l => { if (l) { E.jogo.patros = { ...E.jogo.patros, [E.momento]: l }; guarda.gravar(); } if (l !== undefined) desenhar(); return E.jogo.patros?.[E.momento]; },
+    escaloes: () => semana() ? Agenda.escaloes() : [E.jogo.escalao], momento: (m, forcar) => { if (m) { if (forcar || m !== E.momento) momento(m); } return E.momento; }, jogoAtual: () => E.jogo, redesenhar: () => { if (E.propostas.length) desenhar(); },
+    /* patrocinadores deste cartaz: cada cartaz do jogo ou do fim de semana tem a sua escolha; sem escolha, undefined */
+    patrocinados: l => { if (semana()) { if (l !== undefined) desenhar(); return Agenda.patros(E.momento, l); } if (l) { E.jogo.patros = { ...E.jogo.patros, [E.momento]: l }; guarda.gravar(); } if (l !== undefined) desenhar(); return E.jogo.patros?.[E.momento]; },
     ver, eu: () => E.eu, semFoto: id => !!con(id)?.semFoto,
     /* cartaz escolhido, congelado, para enviar */
     atual() {
@@ -440,6 +446,7 @@
     jogo(d) { E.momento = 'anuncio'; jogado = null; E.jogo = { ...E.jogo, ...LIMPAR, campo: '', pico: undefined, ...d }; if (E.jogo.adversario && haDias(E.jogo.data) > 0) E.momento = 'resultado'; if (!E.jogo.campo) E.jogo.campo = E.jogo.casa ? CASA : CLUBES[E.jogo.adversario] || ''; ver('criar'); mostrarDados(); guarda.gravar(); E.propostas = []; propor(); },
     aniversario(d) { Object.assign(E.aniv, d); for (const [i, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(i).value = E.aniv[k]; if (E.fotos.aniv) $('tirar').click(); $('erro-nome').hidden = true; desenhar(); },
     async arrancar(e) {
+      Agenda.entrar(e.config.agenda);
       E.eu = e.eu; E.banco = {}; E.orientacoes = e.config.orientacoes || ''; E.layout = e.config.layout_aniversario || null; E.planteis = {}; for (const [k, v] of Object.entries(e.config)) if (k.startsWith('plantel:')) E.planteis[k.slice(8)] = v; $('orientacoes').value = E.orientacoes;
       for (const x of e.apagados) ficha(x.conceito).apagado = { motivo: x.motivo }; for (const a of e.aprovados || []) ficha(a).aprovado = true; for (const g of e.gostos) ficha(g).gosto = true; for (const u of e.usos) (ficha(u.conceito).usos ||= []).push(u.jogo);
       contarNovos(); await pronto; E.propostas = []; ver('criar');

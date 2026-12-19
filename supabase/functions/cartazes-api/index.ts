@@ -45,7 +45,7 @@ async function externo(req: Request, caminho: string): Promise<Response> {
     const im = await imagens(l.map((c) => c.id), 86400), ate = new Date(Date.now() + 86400e3).toISOString();
     return resp({ cartazes: l.filter((c) => im[c.id]).map((c) => ({
       id: c.id, tipo: c.tipo, estado: c.estado, formato: c.formato, jogoId: c.tipo === "jogo" ? c.referencia : null, titulo: c.titulo, legenda: c.legenda, data: c.data,
-      ...(c.tipo === "jogo" ? { jogo: c.dados } : {}), imagem: { url: im[c.id], expiraEm: ate, tipo: "image/jpeg", largura: 1440, altura: c.formato === "story" ? 2560 : 1800 }, criadoEm: c.em, publicacaoUrl: c.ligacao })) });
+      ...(c.tipo === "jogo" ? { jogo: c.dados } : c.tipo === "agenda" ? { jogos: c.dados.jogos } : {}), imagem: { url: im[c.id], expiraEm: ate, tipo: "image/jpeg", largura: 1440, altura: c.formato === "story" ? 2560 : 1800 }, criadoEm: c.em, publicacaoUrl: c.ligacao })) });
   }
   const pub = /^\/cartazes\/([^/]+)\/publicado$/.exec(caminho);
   if (req.method === "POST" && pub) {
@@ -94,9 +94,10 @@ async function limpar() { // imagens com mais de 90 dias e envios que ficaram a 
 
 const ACOES: Record<string, { admin?: boolean; f: (eu: Obj, c: Obj) => Promise<unknown> }> = {
   envio_criar: { f: async (eu, c) => {
-    const tipo = c.tipo === "aniversario" ? "aniversario" : "jogo", data = texto(c.data, 10, 10);
+    const tipo = ["aniversario", "agenda"].includes(c.tipo) ? c.tipo : "jogo", data = texto(c.data, 10, 10);
     if (!/^\d{4}-\d\d-\d\d$/.test(data)) throw new Erro(400, "Dados inválidos.");
-    const d = c.dados ?? {}, dados = tipo === "jogo" ? { escalao: texto(d.escalao, 60), prova: texto(d.prova, 80), adversario: texto(d.adversario, 80, 1), data, hora: texto(d.hora, 5), campo: texto(d.campo, 80), emCasa: !!d.emCasa } : {};
+    if (tipo === "agenda" && (!Array.isArray(c.dados?.jogos) || !c.dados.jogos.length || c.dados.jogos.length > 10)) throw new Erro(400, "Dados inválidos.");
+    const d = c.dados ?? {}, dados = tipo === "agenda" ? { jogos: d.jogos.map((j: Obj) => ({ escalao: texto(j?.escalao, 60), adversario: texto(j?.adversario, 60, 1), data: texto(j?.data, 10, 10), hora: texto(j?.hora, 5), campo: texto(j?.campo ?? "", 60), emCasa: !!j?.emCasa })) } : tipo === "jogo" ? { escalao: texto(d.escalao, 60), prova: texto(d.prova, 80), adversario: texto(d.adversario, 80, 1), data, hora: texto(d.hora, 5), campo: texto(d.campo, 80), emCasa: !!d.emCasa } : {};
     await limpar();
     const [e] = await sql`insert into cartazes.envios (tipo, conceito, formato, referencia, titulo, legenda, dados, data, por) values (${tipo}, ${texto(c.conceito, 60, 1)}, ${c.formato === "story" ? "story" : "post"}, ${texto(c.referencia ?? "", 80) || null}, ${texto(c.titulo, 160, 1)}, ${texto(c.legenda, 2200)}, ${sql.json(dados)}, ${data}, ${eu.id}) returning id`;
     const { data: s, error } = await pasta.createSignedUploadUrl(e.id + ".jpg");
@@ -124,6 +125,13 @@ const ACOES: Record<string, { admin?: boolean; f: (eu: Obj, c: Obj) => Promise<u
     const id = uuid(c.id), [e] = await sql`update cartazes.envios set estado = 'retirado', mudado_em = now() where id = ${id} and estado in ('por_aprovar','pronto') and (${eu.papel === "admin"} or por = ${eu.id}) returning id`;
     if (!e) throw new Erro(409, "Este cartaz já foi publicado ou retirado.");
     await pasta.remove([id + ".jpg"]); return {};
+  } },
+  // A agenda do fim de semana é de todos: com valor guarda, sem valor devolve a mais recente.
+  agenda: { f: async (eu, c) => {
+    if (c.valor === undefined) { const [x] = await sql`select valor from cartazes.config where chave = 'agenda'`; return { valor: x?.valor ?? "" }; }
+    const v = texto(c.valor, 4000, 2); let j; try { j = JSON.parse(v); } catch { j = null; }
+    if (!Array.isArray(j?.jogos) || j.jogos.length > 10) throw new Erro(400, "Dados inválidos.");
+    await sql`insert into cartazes.config (chave, valor, por) values ('agenda', ${v}, ${eu.id}) on conflict (chave) do update set valor = excluded.valor, por = excluded.por, em = now()`; return {};
   } },
   aniversarios: { f: async () => ({ lista: await sql`
     with h as (select (now() at time zone 'Atlantic/Azores')::date as hoje), p as (select hoje + n as d from h, generate_series(0, 14) n)

@@ -19,21 +19,26 @@ Deno.serve(async (req) => {
     const [eu] = await sql`select id, papel from cartazes.utilizadores where auth_id = ${data.user.id} and ativo`;
     if (!eu) throw new Erro(403, "Esta conta não tem acesso aos cartazes.");
     const c = await req.json().catch(() => ({}));
-    if (c.acao === "lista") return resp({ lista: await sql`select id, nome, logo, para from cartazes.patrocinadores order by nome` });
+    if (c.acao === "lista") return resp({ lista: await sql`select id, nome, logo, para, ramo from cartazes.patrocinadores order by nome` });
     if (eu.papel !== "admin") throw new Erro(403, "Só um administrador pode fazer isto.");
     if (c.acao === "guardar") {
       const para = PARA.includes(c.para) ? c.para : "todos", nome = String(c.nome ?? "").trim(), logo = String(c.logo ?? "");
+      const ramo = String(c.ramo ?? "").trim().slice(0, 40);
       if (nome.length < 1 || nome.length > 60) throw new Erro(400, "Escreve o nome do patrocinador.");
       if (logo.length > 600000 || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(logo)) throw new Erro(400, "O logótipo não é válido.");
       const [n] = await sql`select count(*)::int as n from cartazes.patrocinadores`;
       if (n.n >= 40) throw new Erro(400, "Já há 40 patrocinadores. Apaga os que já não apoiam o clube.");
-      const [p] = await sql`insert into cartazes.patrocinadores (nome, logo, para, por) values (${nome}, ${logo}, ${para}, ${eu.id}) returning id`;
+      const [p] = await sql`insert into cartazes.patrocinadores (nome, logo, para, ramo, por) values (${nome}, ${logo}, ${para}, ${ramo}, ${eu.id}) returning id`;
       return resp({ id: p.id });
     }
     if (!/^[0-9a-f-]{36}$/i.test(String(c.id ?? ""))) throw new Erro(400, "Dados inválidos.");
     if (c.acao === "para") {
       if (!PARA.includes(c.para)) throw new Erro(400, "Dados inválidos.");
       await sql`update cartazes.patrocinadores set para = ${c.para} where id = ${c.id}`;
+      return resp({});
+    }
+    if (c.acao === "ramo") {
+      await sql`update cartazes.patrocinadores set ramo = ${String(c.ramo ?? "").trim().slice(0, 40)} where id = ${c.id}`;
       return resp({});
     }
     if (c.acao === "apagar") {
