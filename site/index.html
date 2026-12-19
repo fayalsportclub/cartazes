@@ -129,8 +129,11 @@
         <div id="g-nos"><label for="golos">Fayal SC</label><input id="golos" inputmode="numeric" maxlength="3" autocomplete="off"></div>
         <div id="g-adv"><label for="golosAdv" id="r-adv">Adversário</label><input id="golosAdv" inputmode="numeric" maxlength="3" autocomplete="off"></div>
       </div>
-      <div id="z-marcadores" class="grupo"><label for="marcadores">Marcadores do Fayal, opcional</label>
-      <input id="marcadores" autocomplete="off" maxlength="160" placeholder="Ex.: Costa 23, Silva 71"></div>
+      <div id="z-marcadores" class="grupo"><label for="marcadores">Quem marcou os nossos golos</label>
+      <p id="menores-golos" class="nota-menores" hidden>Esta equipa tem menores. Publica só os nomes de quem tem autorização dos encarregados de educação.</p>
+      <div id="escolher-golos" class="fichas"></div>
+      <input id="marcadores" autocomplete="off" maxlength="200" placeholder="Ex.: João Silva (2), Rui Costa">
+      <p id="conta-golos" class="dica" role="status"></p></div>
       <label for="nota">Nota, opcional</label>
       <input id="nota" autocomplete="off" maxlength="60" placeholder="Ex.: Após prolongamento">
     </div>

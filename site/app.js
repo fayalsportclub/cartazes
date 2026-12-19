@@ -129,7 +129,7 @@
     const m = E.momento, s = FSC.seniores(E.jogo);
     document.querySelectorAll('[data-momento]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.momento === m); b.disabled = !permite(b.dataset.momento); });
     $('so-futebol').hidden = futebol(); $('menores').hidden = s; for (const k of ['resultado', 'onze']) $('f-' + k).hidden = k !== m;
-    $('z-marcadores').hidden = !s; $('zona-foto').hidden = !aniv() && !!con(m)?.semFoto; $('erro-momento').hidden = true;
+    $('menores-golos').hidden = s; if (m === 'resultado') marcadores(); $('zona-foto').hidden = !aniv() && !!con(m)?.semFoto; $('erro-momento').hidden = true;
     $('r-adv').textContent = E.jogo.adversario || 'Adversário'; $('par-golos').append(...(E.jogo.casa ? [$('g-nos'), $('g-adv')] : [$('g-adv'), $('g-nos')]));
     if (m === 'onze') { $('plantel').value = E.planteis[E.jogo.escalao] || ''; $('z-plantel').open = admin() && !$('plantel').value; $('sem-plantel').hidden = admin() || !!$('plantel').value; fichas(); }
   }
@@ -144,7 +144,7 @@
   $('tatica').append(...FSC.TATICAS.map(x => new Option(x, x))); E.jogo.tatica ||= sistemaBase();
   for (const k of EXTRA) $(k).addEventListener('input', e => {
     if (k === 'golos' || k === 'golosAdv') e.target.value = e.target.value.replace(/\D/g, '');
-    E.jogo[k] = e.target.value; $('erro-momento').hidden = true; if (k === 'onze' || k === 'suplentes' || k === 'tatica') fichas(); guarda.gravar(); desenhar();
+    E.jogo[k] = e.target.value; $('erro-momento').hidden = true; if (k === 'onze' || k === 'suplentes' || k === 'tatica') fichas(); if (k === 'golos' || k === 'marcadores') marcadores(); guarda.gravar(); desenhar();
   });
   /* O plantel como botões: os primeiros toques fazem a equipa inicial, pela ordem do sistema; os seguintes são suplentes. Tocar outra vez tira. */
   const linhas = s => String(s || '').split(/\n/).map(x => x.trim()).filter(Boolean);
@@ -165,6 +165,20 @@
   const gravarPl = async () => { clearTimeout(tp); const p = porGravar; if (!p) return; porGravar = null; if (await enviar('plantel', p)) avisar('Plantel guardado.'); else porGravar ||= p; };
   $('plantel').oninput = e => { E.planteis[E.jogo.escalao] = e.target.value; porGravar = { escalao: E.jogo.escalao, valor: e.target.value }; fichas(); clearTimeout(tp); tp = setTimeout(gravarPl, 1500); };
   $('plantel').onblur = gravarPl;
+  /* Cada toque num nome soma um golo. Mostra quem jogou, se a equipa inicial foi feita; senão, o plantel. */
+  const golosDe = () => String(E.jogo.marcadores || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean).map(x => { const m = /^(.+?)\s*\((\d+)\)$/.exec(x); return m ? { nome: m[1], n: +m[2] } : { nome: x, n: 1 }; });
+  function marcadores() {
+    const jogou = [...FSC.lista(E.jogo.onze), ...FSC.lista(E.jogo.suplentes)], l = (jogou.length ? jogou : FSC.lista(E.planteis[E.jogo.escalao])).map(x => x.nome), g = golosDe(), total = g.reduce((a, x) => a + x.n, 0), nossos = +E.jogo.golos || 0;
+    $('conta-golos').textContent = total > nossos ? `Tens ${total} golos atribuídos, mas o resultado diz ${nossos}.` : total && total < nossos ? `${nossos - total === 1 ? 'Falta 1 golo' : `Faltam ${nossos - total} golos`} por atribuir.` : l.length && nossos && !total ? 'Toca em quem marcou. Dois toques são dois golos.' : '';
+    $('escolher-golos').replaceChildren(...(l.length ? [...l, 'Autogolo'] : []).map(nome => {
+      const b = document.createElement('button'), q = g.find(x => x.nome === nome); b.type = 'button'; b.textContent = nome + (q && q.n > 1 ? ` (${q.n})` : ''); b.setAttribute('aria-pressed', !!q);
+      b.onclick = () => {
+        const h = golosDe(), y = h.find(x => x.nome === nome), k = [...$('escolher-golos').children].indexOf(b);
+        if (total >= nossos && y) h.splice(h.indexOf(y), 1); else if (y) y.n++; else h.push({ nome, n: 1 }); // com os golos todos atribuídos, tocar em quem já marcou tira-o
+        E.jogo.marcadores = $('marcadores').value = h.map(x => x.nome + (x.n > 1 ? ` (${x.n})` : '')).join(', '); marcadores(); $('escolher-golos').children[k]?.focus({ preventScroll: true }); guarda.gravar(); desenhar();
+      }; return b;
+    }));
+  }
   function mostrarDados() {
     garantirEscalao(E.jogo.escalao);
     for (const k of ['adversario', 'competicao', 'data', 'hora', 'campo', ...EXTRA]) $(k).value = E.jogo[k] || '';
@@ -180,7 +194,7 @@
     const auto = campoAuto(), livre = !E.dados.campo || E.dados.campo === auto;
     if ((k === 'data' || k === 'hora') && !e.target.value) return;
     E.dados[k] = e.target.value.trimStart(); if (k === 'adversario') E.dados.referencia = ''; // deixou de ser o jogo que veio da FSC Digital
-    if (k === 'adversario') { for (const g of ['golos', 'golosAdv', 'marcadores', 'nota']) $(g).value = E.jogo[g] = ''; $('r-adv').textContent = E.jogo.adversario || 'Adversário'; $('adversario').removeAttribute('aria-invalid'); $('erro-adv').hidden = true; if (!E.dados.casa && livre) { E.dados.campo = campoAuto(); $('campo').value = E.dados.campo; } }
+    if (k === 'adversario') { for (const g of ['golos', 'golosAdv', 'marcadores', 'nota']) $(g).value = E.jogo[g] = ''; $('r-adv').textContent = E.jogo.adversario || 'Adversário'; if (E.momento === 'resultado') marcadores(); $('adversario').removeAttribute('aria-invalid'); $('erro-adv').hidden = true; if (!E.dados.casa && livre) { E.dados.campo = campoAuto(); $('campo').value = E.dados.campo; } }
     mudou(pico);
   });
   $('escalao').onchange = e => { gravarPl(); E.dados.escalao = e.target.value; E.jogo.tatica = sistemaBase(); E.jogo.onze = E.jogo.suplentes = E.jogo.marcadores = E.jogo.treinador = ''; for (const k of EXTRA) $(k).value = E.jogo[k] || ''; if (!permite(E.momento)) { E.momento = 'anuncio'; mostrarMomento(); mostrarPico(); guarda.gravar(); propor(); return; } mostrarMomento(); guarda.gravar(); E.propostas.every(p => serve(con(p.id))) ? desenhar() : propor(); };

@@ -37,16 +37,16 @@
     id: 'resultado', nome: 'Resultado', resumo: 'O resultado final, sempre no mesmo tom.', casa: SEM, fora: SEM,
     desenhar(c, p) {
       const T = tema(p), d = p.d, v = x => /^\d+$/.test(String(x ?? '')) ? String(+x) : '–', nos = v(d.golos), eles = v(d.golosAdv), adv = p.adv;
-      const E = d.casa ? [['Fayal SC', nos], [adv, eles]] : [[adv, eles], ['Fayal SC', nos]], marc = FSC.seniores(d) ? String(d.marcadores || '').trim() : '', nota = String(d.nota || '').trim();
+      const E = d.casa ? [['Fayal SC', nos], [adv, eles]] : [[adv, eles], ['Fayal SC', nos]], golos = String(d.marcadores || '').split(/[\n;,]+/).map(x => x.trim()).filter(Boolean).join(', '), marc = golos && `Marcadores do Fayal: ${golos}`, lm = marc ? Math.min(2, FSC.quebrar(c, marc, 'bd', 38, 976).length) : 0, nota = String(d.nota || '').trim();
       c.fillStyle = T.fundo; c.fillRect(0, 0, p.W, p.H);
-      const extra = (marc ? 62 : 0) + (nota ? 52 : 0), alto = 530 + extra, y0 = p.base - alto;
+      const extra = (lm ? 18 + 44 * lm : 0) + (nota ? 52 : 0), alto = 530 + extra, y0 = p.base - alto;
       if (p.foto) { c.fillStyle = COR.verde; c.fillRect(0, 0, p.W, y0); foto(c, p, 0, p.foto.recorte ? p.topo : 0, p.W, y0 - (p.foto.recorte ? p.topo : 0), { aperto: 1.2, solto: !!p.foto.recorte }); simbolo(c, p, 958, p.topo + 74, 168); }
       else { c.fillStyle = COR.verde; c.fillRect(0, 0, p.W, y0); simbolo(c, p, 540, (p.topo - 20 + y0) / 2 + 8, (y0 - p.topo) * .74); }
       let y = y0 + 74; txt(c, 'Resultado final', 540, y, { f: 'bd', t: 46, a: 'center', cor: T.num });
       const k = y + 256; for (const [i, [n, g]] of E.entries()) { const x = i ? 786 : 294; txt(c, g, x, k, { f: 'xc', t: 300, a: 'center', max: 400, cor: T.forte }); txt(c, n, x, k + 76, { f: 'xc', t: 66, a: 'center', max: 452, cor: T.tinta }); }
       c.fillStyle = T.fio; c.fillRect(512, k - 112, 56, 14); y = k + 76;
       if (nota) { y += 56; txt(c, nota, 540, y, { f: 'bd', t: 38, a: 'center', max: 960, cor: T.tinta }); }
-      if (marc) { y += 60; txt(c, `Marcadores do Fayal: ${marc.split(/[\n;]+/).map(x => x.trim()).filter(Boolean).join(', ')}`, 540, y, { f: 'tx', t: 38, a: 'center', max: 976, cor: T.tinta }); }
+      if (marc) { y += 60; par(c, marc, 540, y, { f: 'bd', t: 38, a: 'center', max: 976, linhas: 2, cor: T.tinta }); }
       c.fillStyle = T.fio; c.fillRect(48, p.base - 104, 984, 4); txt(c, p.comp, 540, p.base - 48, { f: 'bd', t: 42, a: 'center', max: 976, cor: T.tinta }); txt(c, `${Cap(p.t.longa)}, ${p.campo}`, 540, p.base + 2, { f: 'tx', t: 38, a: 'center', max: 976, cor: T.tinta });
     }
   });
