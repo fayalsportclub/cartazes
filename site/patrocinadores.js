@@ -1,13 +1,17 @@
-/* Patrocinadores: logótipos do clube e os que entram em cada jogo (até 5). A escolha passa para o jogo seguinte. */
+/* Patrocinadores: logótipos do clube e os que entram em cada jogo (até 5).
+   Cada um apoia todos os escalões, os seniores, a formação ou um escalão. Os de cada equipa entram sozinhos, até alguém mudar a escolha. */
 window.Patrocinadores = (() => {
   const $ = i => document.getElementById(i), el = (t, o = {}, ...f) => { const e = Object.assign(document.createElement(t), o); e.append(...f); return e; };
   const MAX = 5, pedir = (a, d) => Sessao.pedir(a, d, 'cartazes-patrocinadores'); let lista = [], novo = null;
-  const C = () => window.Cartazes, escolhidos = () => C().patrocinados().filter(i => lista.some(p => p.id === i));
+  const PARA = [['todos', 'Todos os escalões'], ['seniores', 'Seniores'], ['formacao', 'Formação'], ...['Seniores masculinos', 'Seniores femininos', 'Juniores', 'Juvenis', 'Iniciados', 'Infantis', 'Benjamins', 'Traquinas', 'Petizes'].map(x => [x, 'Só ' + x.toLowerCase()])];
+  const opcoes = (s, v) => { s.append(...PARA.map(([a, b]) => new Option(b, a))); s.value = v; return s; }; opcoes($('patro-para'), 'todos');
+  const C = () => window.Cartazes, serve = p => { const e = C().escalao(), s = e.startsWith('Seniores'); return p.para === 'todos' || p.para === e || p.para === (s ? 'seniores' : 'formacao'); }, meus = () => lista.filter(serve);
+  const escolhidos = () => { const l = meus().map(p => p.id), q = C().patrocinados(); return (q ? q.filter(i => l.includes(i)) : l).slice(0, MAX); };
   const dos = ids => (ids || []).map(i => lista.find(p => p.id === i)).filter(p => p?.img).slice(0, MAX);
   function mostrar() {
-    const s = escolhidos(), adm = C().eu()?.papel === 'admin';
-    $('patro-nota').textContent = !lista.length ? (adm ? 'Ainda não há logótipos. Acrescenta o primeiro em baixo.' : 'Ainda não há patrocinadores. Pede a um administrador que os acrescente.') : s.length ? `${s.length} de ${MAX} neste jogo.` : 'Toca nos que apoiam este jogo, até 5.';
-    $('patros').replaceChildren(...lista.map(p => {
+    if (!C()) return; const l = meus(), s = escolhidos(), adm = C().eu()?.papel === 'admin';
+    $('patro-nota').textContent = !l.length ? `Ainda não há patrocinadores para ${C().escalao()}.${adm ? ' Acrescenta-os em baixo.' : ''}` : s.length ? `${s.length} de ${MAX} neste jogo.` : 'Toca nos que apoiam este jogo, até 5.';
+    $('patros').replaceChildren(...l.map(p => {
       const n = s.indexOf(p.id), b = el('button', { type: 'button', title: p.nome }, el('img', { src: p.logo, alt: p.nome })); b.setAttribute('aria-pressed', n >= 0); if (n >= 0) b.append(el('b', { textContent: n + 1 }));
       b.onclick = () => {
         if (n < 0 && s.length >= MAX) { $('patro-nota').textContent = 'Já tens 5 neste jogo. Tira um para pores outro.'; return; }
@@ -18,8 +22,11 @@ window.Patrocinadores = (() => {
       const b = el('button', { type: 'button', className: 'leve apagar', textContent: 'Apagar' }); let t = 0; b.setAttribute('aria-label', `Apagar ${p.nome}`);
       b.onclick = async () => {
         if (!t) { b.textContent = 'Apagar mesmo?'; t = setTimeout(() => { t = 0; b.textContent = 'Apagar'; }, 5000); return; }
-        clearTimeout(t); b.disabled = true; try { await pedir('apagar', { id: p.id }); lista = lista.filter(x => x !== p); C().patrocinados(escolhidos()); mostrar(); } catch (e) { $('patro-erro').textContent = e.message; b.disabled = false; }
-      }; return el('li', {}, el('span', { textContent: p.nome }), b);
+        clearTimeout(t); b.disabled = true; try { await pedir('apagar', { id: p.id }); lista = lista.filter(x => x !== p); C().patrocinados(null); mostrar(); } catch (e) { $('patro-erro').textContent = e.message; b.disabled = false; }
+      };
+      const q = opcoes(el('select'), p.para); q.setAttribute('aria-label', `Quem apoia ${p.nome}`);
+      q.onchange = async () => { const antes = p.para; try { await pedir('para', { id: p.id, para: q.value }); p.para = q.value; C().patrocinados(null); mostrar(); } catch (e) { $('patro-erro').textContent = e.message; q.value = antes; } };
+      return el('li', {}, el('span', { textContent: p.nome }), q, b);
     }));
   }
   /* Apara as margens vazias ou brancas, para todos os logótipos ficarem do tamanho certo, e reduz para guardar. */
@@ -45,13 +52,14 @@ window.Patrocinadores = (() => {
     const nome = $('patro-nome').value.trim(), b = $('patro-guardar'); if (!nome) { $('patro-erro').textContent = 'Escreve o nome do patrocinador.'; $('patro-nome').focus(); return; }
     b.disabled = true; $('patro-erro').textContent = '';
     try {
-      const r = await pedir('guardar', { nome, logo: novo.logo }); await juntar({ id: r.id, nome, logo: novo.logo }); novo = null; $('patro-nome').value = ''; $('patro-novo').hidden = true;
-      const s = escolhidos(); if (s.length < MAX) C().patrocinados([...s, r.id]); mostrar();
+      const r = await pedir('guardar', { nome, logo: novo.logo, para: $('patro-para').value }), p = { id: r.id, nome, logo: novo.logo, para: $('patro-para').value }; await juntar(p); novo = null; $('patro-nome').value = ''; $('patro-novo').hidden = true;
+      const s = escolhidos(); if (serve(p) && C().patrocinados() && s.length < MAX && !s.includes(p.id)) C().patrocinados([...s, p.id]); else C().patrocinados(null); mostrar();
     } catch (x) { $('patro-erro').textContent = x.message; } b.disabled = false;
   };
   async function juntar(p) { const i = new Image(); i.src = p.logo; try { await i.decode(); p.img = i; } catch { /* fica fora do cartaz */ } lista = [...lista.filter(x => x.id !== p.id), p].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')); }
   return {
+    mostrar, doJogo: () => escolhidos(),
     imagens: ids => dos(ids).map(p => p.img), nomes: ids => dos(ids).map(p => p.nome).join(', ').replace(/, ([^,]*)$/, ' e $1'),
-    async entrar() { lista = []; try { for (const p of (await pedir('lista')).lista || []) await juntar(p); } catch { /* os cartazes funcionam sem patrocinadores */ } mostrar(); if (lista.length) C().patrocinados(C().patrocinados()); }
+    async entrar() { lista = []; try { for (const p of (await pedir('lista')).lista || []) await juntar(p); } catch { /* os cartazes funcionam sem patrocinadores */ } mostrar(); if (lista.length) C().patrocinados(null); }
   };
 })();

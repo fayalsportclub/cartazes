@@ -14,13 +14,13 @@
   /* No aparelho fica só o rascunho do último jogo. Tudo o resto está na base de dados do clube. */
   const guarda = {
     ler() { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; } },
-    gravar() { try { localStorage.setItem(CHAVE, JSON.stringify({ dados: E.jogo })); } catch { /* sem armazenamento, a app funciona na mesma */ } }
+    gravar() { try { localStorage.setItem(CHAVE, JSON.stringify({ dados: E.jogo, patrocinios: E.patrocinios })); } catch { /* sem armazenamento, a app funciona na mesma */ } }
   };
   const lido = guarda.ler();
   const E = {
     modo: 'jogo', layout: null, aniv: { nome: '', papel: '', data: iso(new Date()), casa: true },
     jogo: { escalao: lido.dados?.equipa === 'f' ? ESCALOES[1] : ESCALOES[0], casa: true, adversario: '', competicao: 'Campeonato AFH', data: proximoDomingo(), hora: '15:00', campo: CASA, ...lido.dados },
-    planteis: {}, banco: {}, orientacoes: '', eu: null,
+    planteis: {}, patrocinios: lido.patrocinios || {}, banco: {}, orientacoes: '', eu: null,
     fotos: {}, get dados() { return this.modo === 'aniv' ? this.aniv : this.jogo; }, get foto() { return this.fotos[this.modo] || null; }, set foto(v) { this.fotos[this.modo] = v; },
     simbolo: null, formato: 'post', propostas: [], sel: 0
   };
@@ -99,7 +99,7 @@
     });
   }
   const pintar = (c, p, escala) => FSC.render(c, con(p.id), { dados: E.dados, foto: E.foto, simbolo: E.simbolo, frase: fraseDe(p), variante: p.v, formato: E.formato, escala, patrocinadores: patros(E.dados) });
-  const patros = d => aniv() ? [] : window.Patrocinadores?.imagens(d.patrocinadores) || [];
+  const patros = d => aniv() ? [] : window.Patrocinadores?.imagens(Patrocinadores.doJogo()) || [];
 
   let t = 0;
   $('propostas').addEventListener('scroll', () => {
@@ -129,7 +129,7 @@
   function mostrarMomento() {
     const m = E.momento, s = FSC.seniores(E.jogo);
     document.querySelectorAll('[data-momento]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.momento === m); b.disabled = !permite(b.dataset.momento); });
-    $('so-futebol').hidden = futebol(); $('menores').hidden = s; for (const k of ['resultado', 'onze']) $('f-' + k).hidden = k !== m;
+    window.Patrocinadores?.mostrar(); $('so-futebol').hidden = futebol(); $('menores').hidden = s; for (const k of ['resultado', 'onze']) $('f-' + k).hidden = k !== m;
     $('menores-golos').hidden = s; if (m === 'resultado') marcadores(); $('zona-foto').hidden = !aniv() && !!con(m)?.semFoto; $('erro-momento').hidden = true;
     $('r-adv').textContent = E.jogo.adversario || 'Adversário'; $('par-golos').append(...(E.jogo.casa ? [$('g-nos'), $('g-adv')] : [$('g-adv'), $('g-nos')]));
     if (m === 'onze') { $('plantel').value = E.planteis[E.jogo.escalao] || ''; $('z-plantel').open = admin() && !$('plantel').value; $('sem-plantel').hidden = admin() || !!$('plantel').value; fichas(); }
@@ -422,12 +422,12 @@
   const img = new Image(); img.src = 'img/simbolo.png';
   const pronto = Promise.all([img.decode().then(() => E.simbolo = FSC.prepararSimbolo(img)).catch(() => {}), ...['Cond', 'Larga', 'Texto', 'Forte', 'Mono', 'Mono Forte'].map(f => document.fonts.load(`40px "FSC ${f}"`, 'aéç').catch(() => {}))]);
   window.Cartazes = {
-    patrocinados: l => { if (l) { E.jogo.patrocinadores = l; guarda.gravar(); desenhar(); } return E.jogo.patrocinadores || []; },
+    escalao: () => E.jogo.escalao, patrocinados: l => { if (l) { E.patrocinios[E.jogo.escalao] = l; guarda.gravar(); } if (l !== undefined) desenhar(); return E.patrocinios[E.jogo.escalao]; },
     ver, eu: () => E.eu, semFoto: id => !!con(id)?.semFoto,
     /* cartaz escolhido, congelado, para enviar */
     atual() {
       if (falta() || !E.propostas.length) return null; const p = E.propostas[E.sel];
-      return { tipo: aniv() ? 'aniversario' : 'jogo', conceito: p.id, variante: p.v, frase: fraseDe(p), formato: E.formato, foto: E.foto && { ...E.foto }, dados: { ...E.dados } };
+      return { tipo: aniv() ? 'aniversario' : 'jogo', conceito: p.id, variante: p.v, frase: fraseDe(p), formato: E.formato, foto: E.foto && { ...E.foto }, dados: { ...E.dados, ...(aniv() ? {} : { patrocinadores: Patrocinadores.doJogo() }) } };
     },
     pintar: (c, a, escala) => FSC.render(c, con(a.conceito), { dados: a.dados, foto: a.foto, simbolo: E.simbolo, frase: a.frase, variante: a.variante, formato: a.formato, escala, patrocinadores: a.tipo === 'jogo' ? window.Patrocinadores?.imagens(a.dados.patrocinadores) : [] }),
     usado(a) {
