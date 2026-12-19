@@ -31,12 +31,12 @@
   function legenda(a) {
     const t = FSC.data(a.dados.data, a.dados.hora), d = a.dados;
     if (a.tipo === 'aniversario') return `Parabéns, ${d.nome}! 💚\n\n${a.frase}\n\n#FayalSportClub #CrerEQuerer`;
-    const bola = /basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽', prova = `🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}`, fim = '\n\n#FayalSportClub #CrerEQuerer';
+    const bola = /basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽', apoio = (n => n ? `\n\n🤝 Com o apoio de ${n}` : '')(Patrocinadores.nomes(d.patrocinadores)), prova = `🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}`, fim = apoio + '\n\n#FayalSportClub #CrerEQuerer';
     if (a.conceito === 'resultado') { // sempre o mesmo texto, ganhe quem ganhar
       const n = +d.golos, m = +d.golosAdv, g = d.marcadores?.trim();
       return `Resultado final\n\n${bola} ${d.casa ? `Fayal SC ${n}–${m} ${d.adversario}` : `${d.adversario} ${m}–${n} Fayal SC`}${d.nota?.trim() ? `\n${d.nota.trim()}` : ''}${g ? `\nMarcadores do Fayal: ${g}` : ''}\n${prova}\n📅 ${FSC.Cap(t.longa)}\n📍 ${d.campo}${fim}`;
     }
-    return `${a.conceito === 'onze' ? (FSC.quantos(d.tatica) === 11 ? 'O nosso onze inicial.' : 'A nossa equipa inicial.') : a.frase}\n\n${/basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽'} ${d.casa ? `Fayal SC × ${d.adversario}` : `${d.adversario} × Fayal SC`}\n🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}\n📅 ${FSC.Cap(t.longa)}, ${t.hora}\n📍 ${d.campo}\n\n#FayalSportClub #CrerEQuerer`;
+    return `${a.conceito === 'onze' ? (FSC.quantos(d.tatica) === 11 ? 'O nosso onze inicial.' : 'A nossa equipa inicial.') : a.frase}\n\n${/basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽'} ${d.casa ? `Fayal SC × ${d.adversario}` : `${d.adversario} × Fayal SC`}\n🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}\n📅 ${FSC.Cap(t.longa)}, ${t.hora}\n📍 ${d.campo}${fim}`;
   }
   let atual = null; const feitos = new Set(), escolhidos = () => [...document.querySelectorAll('[name=env-formato]:checked')].map(x => x.value);
   document.querySelectorAll('[name=env-formato]').forEach(x => x.onchange = () => $('enviar-ok').disabled = !escolhidos().length);
@@ -109,5 +109,5 @@
   $('copiar-chave').onclick = async () => { try { await navigator.clipboard.writeText($('chave').value); $('copiar-chave').textContent = 'Copiada'; } catch { $('chave').select(); avisar('Copia a chave selecionada.'); } };
   $('ir-utilizadores').addEventListener('click', () => { $('caixa-chave').hidden = true; $('chave').value = ''; $('copiar-chave').textContent = 'Copiar'; ligacao(); });
 
-  window.Envios = { legenda, entrar() { lerLink(); proximos(); if (admin()) enviados(true); } };
+  window.Envios = { legenda, entrar() { Patrocinadores.entrar(); lerLink(); proximos(); if (admin()) enviados(true); } };
 }

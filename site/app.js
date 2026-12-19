@@ -98,7 +98,8 @@
       mesa();
     });
   }
-  const pintar = (c, p, escala) => FSC.render(c, con(p.id), { dados: E.dados, foto: E.foto, simbolo: E.simbolo, frase: fraseDe(p), variante: p.v, formato: E.formato, escala });
+  const pintar = (c, p, escala) => FSC.render(c, con(p.id), { dados: E.dados, foto: E.foto, simbolo: E.simbolo, frase: fraseDe(p), variante: p.v, formato: E.formato, escala, patrocinadores: patros(E.dados) });
+  const patros = d => aniv() ? [] : window.Patrocinadores?.imagens(d.patrocinadores) || [];
 
   let t = 0;
   $('propostas').addEventListener('scroll', () => {
@@ -356,7 +357,7 @@
     const modo = qual === 'aniv' ? 'aniv' : 'jogo', trocou = modo !== E.modo && qual !== 'conceitos'; if (qual === 'utilizadores' || qual === 'envios') { pararRecorte(); $('criar').hidden = true; for (const n of ['criar', 'aniv', 'conceitos']) $('ir-' + n).removeAttribute('aria-current'); $('conceitos').hidden = true; $('utilizadores').hidden = qual !== 'utilizadores'; $('envios').hidden = qual !== 'envios'; scrollTo(0, 0); return; }
     if (qual === 'conceitos' || trocou) pararRecorte();
     if (trocou || qual === 'conceitos') E.modo = modo;
-    $('ficha-jogo').hidden = aniv(); $('ficha-aniv').hidden = !aniv(); mostrarMomento(); mostrarFoto();
+    $('ficha-jogo').hidden = aniv(); $('ficha-aniv').hidden = !aniv(); $('zona-patro').hidden = aniv(); mostrarMomento(); mostrarFoto();
     $('criar').hidden = qual === 'conceitos'; $('conceitos').hidden = qual !== 'conceitos'; $('utilizadores').hidden = $('envios').hidden = true;
     for (const n of ['criar', 'aniv', 'conceitos']) n === qual ? $('ir-' + n).setAttribute('aria-current', 'page') : $('ir-' + n).removeAttribute('aria-current');
     if (qual === 'conceitos') listar(); else if (trocou || aniv() !== !!E.propostas[0]?.mensagem || fixo() !== !!E.propostas[0]?.fixo || !E.propostas.length || E.propostas.some(p => ficha(p.id).apagado || !serve(con(p.id)))) propor(); else desenhar();
@@ -421,13 +422,14 @@
   const img = new Image(); img.src = 'img/simbolo.png';
   const pronto = Promise.all([img.decode().then(() => E.simbolo = FSC.prepararSimbolo(img)).catch(() => {}), ...['Cond', 'Larga', 'Texto', 'Forte', 'Mono', 'Mono Forte'].map(f => document.fonts.load(`40px "FSC ${f}"`, 'aéç').catch(() => {}))]);
   window.Cartazes = {
+    patrocinados: l => { if (l) { E.jogo.patrocinadores = l; guarda.gravar(); desenhar(); } return E.jogo.patrocinadores || []; },
     ver, eu: () => E.eu, semFoto: id => !!con(id)?.semFoto,
     /* cartaz escolhido, congelado, para enviar */
     atual() {
       if (falta() || !E.propostas.length) return null; const p = E.propostas[E.sel];
       return { tipo: aniv() ? 'aniversario' : 'jogo', conceito: p.id, variante: p.v, frase: fraseDe(p), formato: E.formato, foto: E.foto && { ...E.foto }, dados: { ...E.dados } };
     },
-    pintar: (c, a, escala) => FSC.render(c, con(a.conceito), { dados: a.dados, foto: a.foto, simbolo: E.simbolo, frase: a.frase, variante: a.variante, formato: a.formato, escala }),
+    pintar: (c, a, escala) => FSC.render(c, con(a.conceito), { dados: a.dados, foto: a.foto, simbolo: E.simbolo, frase: a.frase, variante: a.variante, formato: a.formato, escala, patrocinadores: a.tipo === 'jogo' ? window.Patrocinadores?.imagens(a.dados.patrocinadores) : [] }),
     usado(a) {
       if (a.tipo === 'jogo' && !con(a.conceito).fixo) marcarUso(a.conceito, a.dados);
       enviar('uso', { conceito: a.conceito, tipo: a.tipo, data: a.dados.data, descricao: a.tipo === 'jogo' ? a.dados.adversario : '', formato: a.formato });

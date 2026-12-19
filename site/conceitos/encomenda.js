@@ -13,8 +13,8 @@ FSC.conceito({
       for (let q = -1300; q < 1300; q += w) c.fillText(s, q, 20);
     });
     faixa(540, p.H * .5, p.story ? 62 : 54);
-    const lh = p.story ? 1400 : 1196, lw = 920;
-    rodar(c, 540, p.H / 2, -2.5, () => {
+    const lh = p.aperto ? 1290 : p.story ? 1400 : 1196, lw = 920;
+    rodar(c, 540, p.aperto ? 836 : p.H / 2, -2.5, () => {
       const x = -lw / 2, y = -lh / 2;
       sombra(c, 50, 20, .35); caixa(c, x, y, lw, lh, 20); c.fillStyle = COR.branco; c.fill(); semSombra(c);
       c.save(); caixa(c, x, y, lw, lh, 20); c.clip();

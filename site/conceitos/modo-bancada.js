@@ -6,7 +6,7 @@ FSC.conceito({
     const { COR, txt, par, caixa, sombra, semSombra, foto, simbolo, Cap } = FSC;
     const esc = p.v % 2 === 1, fundo = esc ? COR.fundo : COR.branco, tinta = esc ? COR.branco : COR.verde, fraco = esc ? '#7fb09b' : '#93a69d';
     c.fillStyle = fundo; c.fillRect(0, 0, p.W, p.H);
-    const y0 = p.topo, y1 = p.base, vao = p.story ? 60 : 0;
+    const y0 = p.topo, y1 = p.base, vao = p.story ? (p.aperto ? 14 : 60) : 0;
     // linha desligada
     txt(c, 'Modo sofá', 60, y0 + 62, { f: 'bd', t: 60, cor: fraco });
     caixa(c, 378, y0 + 10, 124, 68, 34); c.fillStyle = esc ? '#1f6149' : '#d5ded9'; c.fill();

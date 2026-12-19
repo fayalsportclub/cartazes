@@ -27,6 +27,9 @@ A equipa inicial (onze, ou nove no futebol 9) e o resultado estão em `site/conc
 - `{dia}` dá «sábado» ou «quarta-feira»: a frase tem de servir nos dois géneros.
 - Cada conceito parte de um objeto ou formato reconhecível à primeira vista. Evitar repetir a piada do sofá e ideias de telemóvel, que já abundam.
 
+## Faixa dos patrocinadores
+Cada jogo pode ter até 5 logótipos numa faixa branca, desenhada pelo motor. Com faixa, o conceito tem menos altura: no 4:5, `p.H` e `p.base` encolhem; no 9:16, `p.base` sobe e `p.aperto` fica `true`. Usar sempre `p.topo`, `p.base` e `p.H`, nunca alturas fixas, e rever **com e sem** `"patrocinadores": 5` nos dados da ferramenta, nos dois formatos.
+
 ## Quando um conceito conta como usado
 Descarregar ou enviar um cartaz de jogo marca o conceito como usado, a partir de 25 de dezembro de 2026. Os usos anteriores foram testes e não contam (`CONTA_DESDE` em `site/app.js` e na função `cartazes`).
 
@@ -35,4 +38,4 @@ Descarregar ou enviar um cartaz de jogo marca o conceito como usado, a partir de
 2. Criar um substituto para cada conceito usado que ainda não o tenha. Um conceito do Pico substitui-se por outro do Pico. No mínimo 3 conceitos novos por semana e no máximo 6: cerca de dois terços na linha do que agrada e um terço arriscado.
 3. Não criar mais se já houver 6 por aprovar.
 4. Manter pelo menos 12 conceitos ativos que sirvam a qualquer escalão, sem contar com os do Pico.
-5. Rever com `ferramentas/ver-conceitos.py` (post e story, `0f,1r,0n,1f`, e nomes longos) e só depois publicar.
+5. Rever com `ferramentas/ver-conceitos.py` (post e story, `0f,1r,0n,1f`, nomes longos, com e sem patrocinadores) e só depois publicar.

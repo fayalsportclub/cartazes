@@ -1,0 +1,57 @@
+/* Patrocinadores: logótipos do clube e os que entram em cada jogo (até 5). A escolha passa para o jogo seguinte. */
+window.Patrocinadores = (() => {
+  const $ = i => document.getElementById(i), el = (t, o = {}, ...f) => { const e = Object.assign(document.createElement(t), o); e.append(...f); return e; };
+  const MAX = 5, pedir = (a, d) => Sessao.pedir(a, d, 'cartazes-patrocinadores'); let lista = [], novo = null;
+  const C = () => window.Cartazes, escolhidos = () => C().patrocinados().filter(i => lista.some(p => p.id === i));
+  const dos = ids => (ids || []).map(i => lista.find(p => p.id === i)).filter(p => p?.img).slice(0, MAX);
+  function mostrar() {
+    const s = escolhidos(), adm = C().eu()?.papel === 'admin';
+    $('patro-nota').textContent = !lista.length ? (adm ? 'Ainda não há logótipos. Acrescenta o primeiro em baixo.' : 'Ainda não há patrocinadores. Pede a um administrador que os acrescente.') : s.length ? `${s.length} de ${MAX} neste jogo.` : 'Toca nos que apoiam este jogo, até 5.';
+    $('patros').replaceChildren(...lista.map(p => {
+      const n = s.indexOf(p.id), b = el('button', { type: 'button', title: p.nome }, el('img', { src: p.logo, alt: p.nome })); b.setAttribute('aria-pressed', n >= 0); if (n >= 0) b.append(el('b', { textContent: n + 1 }));
+      b.onclick = () => {
+        if (n < 0 && s.length >= MAX) { $('patro-nota').textContent = 'Já tens 5 neste jogo. Tira um para pores outro.'; return; }
+        const k = [...$('patros').children].indexOf(b); C().patrocinados(n >= 0 ? s.filter(x => x !== p.id) : [...s, p.id]); mostrar(); $('patros').children[k]?.focus({ preventScroll: true });
+      }; return b;
+    }));
+    $('patro-lista').replaceChildren(...lista.map(p => {
+      const b = el('button', { type: 'button', className: 'leve apagar', textContent: 'Apagar' }); let t = 0; b.setAttribute('aria-label', `Apagar ${p.nome}`);
+      b.onclick = async () => {
+        if (!t) { b.textContent = 'Apagar mesmo?'; t = setTimeout(() => { t = 0; b.textContent = 'Apagar'; }, 5000); return; }
+        clearTimeout(t); b.disabled = true; try { await pedir('apagar', { id: p.id }); lista = lista.filter(x => x !== p); C().patrocinados(escolhidos()); mostrar(); } catch (e) { $('patro-erro').textContent = e.message; b.disabled = false; }
+      }; return el('li', {}, el('span', { textContent: p.nome }), b);
+    }));
+  }
+  /* Apara as margens vazias ou brancas, para todos os logótipos ficarem do tamanho certo, e reduz para guardar. */
+  async function preparar(f) {
+    const u = URL.createObjectURL(f), i = new Image();
+    try {
+      i.src = u; await i.decode(); const w0 = i.naturalWidth || 600, h0 = i.naturalHeight || 300, k = Math.min(1, 1400 / Math.max(w0, h0)), c = el('canvas', { width: Math.max(1, Math.round(w0 * k)), height: Math.max(1, Math.round(h0 * k)) });
+      const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height);
+      const { width: w, height: h } = c, d = x.getImageData(0, 0, w, h).data; let a = w, b = h, r = -1, s = -1, claro = 0, n = 0;
+      for (let y = 0; y < h; y++) for (let z = 0; z < w; z++) { const q = (y * w + z) * 4; if (d[q + 3] < 24) continue; n++; if (Math.min(d[q], d[q + 1], d[q + 2]) > 240) { claro++; continue; } if (z < a) a = z; if (z > r) r = z; if (y < b) b = y; if (y > s) s = y; }
+      if (r < 0 || (n - claro) / n < .004) throw new Error('Este logótipo é branco e não se vê na faixa. Carrega a versão a cores.');
+      const cw = r - a + 1, ch = s - b + 1, e = Math.min(1, 560 / cw, 320 / ch), o = el('canvas', { width: Math.max(1, Math.round(cw * e)), height: Math.max(1, Math.round(ch * e)) }), ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high'; ox.drawImage(c, a, b, cw, ch, 0, 0, o.width, o.height);
+      const logo = o.toDataURL('image/png'); if (logo.length > 600000) throw new Error('Este logótipo é demasiado pesado. Usa uma versão mais simples.');
+      return { logo, pequeno: Math.max(cw, ch) < 200 };
+    } catch (e) { throw e instanceof DOMException || e.name === 'EncodingError' ? new Error('Este ficheiro não abre aqui. Usa PNG, JPG ou SVG.') : e; } finally { URL.revokeObjectURL(u); }
+  }
+  $('patro-ficheiro').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; $('patro-erro').textContent = ''; novo = null; $('patro-novo').hidden = true;
+    try { novo = await preparar(f); $('patro-previa').src = novo.logo; $('patro-novo').hidden = false; if (novo.pequeno) $('patro-erro').textContent = 'A imagem é pequena e pode ficar desfocada. Se tiveres outra maior, usa essa.'; if (!$('patro-nome').value.trim()) $('patro-nome').focus(); }
+    catch (x) { $('patro-erro').textContent = x.message; }
+  };
+  $('patro-guardar').onclick = async () => {
+    const nome = $('patro-nome').value.trim(), b = $('patro-guardar'); if (!nome) { $('patro-erro').textContent = 'Escreve o nome do patrocinador.'; $('patro-nome').focus(); return; }
+    b.disabled = true; $('patro-erro').textContent = '';
+    try {
+      const r = await pedir('guardar', { nome, logo: novo.logo }); await juntar({ id: r.id, nome, logo: novo.logo }); novo = null; $('patro-nome').value = ''; $('patro-novo').hidden = true;
+      const s = escolhidos(); if (s.length < MAX) C().patrocinados([...s, r.id]); mostrar();
+    } catch (x) { $('patro-erro').textContent = x.message; } b.disabled = false;
+  };
+  async function juntar(p) { const i = new Image(); i.src = p.logo; try { await i.decode(); p.img = i; } catch { /* fica fora do cartaz */ } lista = [...lista.filter(x => x.id !== p.id), p].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')); }
+  return {
+    imagens: ids => dos(ids).map(p => p.img), nomes: ids => dos(ids).map(p => p.nome).join(', ').replace(/, ([^,]*)$/, ' e $1'),
+    async entrar() { lista = []; try { for (const p of (await pedir('lista')).lista || []) await juntar(p); } catch { /* os cartazes funcionam sem patrocinadores */ } mostrar(); if (lista.length) C().patrocinados(C().patrocinados()); }
+  };
+})();

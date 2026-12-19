@@ -8,7 +8,7 @@ FSC.conceito({
     c.fillStyle = fundo; c.fillRect(0, 0, p.W, p.H);
     const pw = 964, ph = p.story ? 1440 : 1230, tira = 190, n = 8;
     rodar(c, 540, p.H / 2 + (p.story ? -10 : 8), -1.6, () => {
-      c.translate(-pw / 2, -ph / 2);
+      if (p.aperto) { c.translate(0, -96); c.scale(.88, .88); } else if (!p.story && p.H < 1350) c.scale(p.H / 1350, p.H / 1350); c.translate(-pw / 2, -ph / 2);
       sombra(c, 46, 18, .35); c.fillStyle = COR.branco; c.fillRect(0, 0, pw, ph - tira); semSombra(c);
       // tiras, duas já arrancadas
       const tw = pw / n;

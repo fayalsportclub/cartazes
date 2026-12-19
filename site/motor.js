@@ -144,9 +144,11 @@
     if (canvas.height !== H * e) canvas.height = H * e;
     const c = canvas.getContext('2d');
     c.setTransform(e, 0, 0, e, 0, 0); c.clearRect(0, 0, W, H);
+    const pat = (op.patrocinadores || []).slice(0, 5), post = H === 1350, faixa = !pat.length ? 0 : post ? 126 : 140;
     const d = op.dados, adv = d.adversario || 'Adversário';
     const p = {
-      W, H, story: H === 1920, topo: H === 1920 ? 230 : 64, base: H === 1920 ? 1920 - 270 : 1350 - 64,
+      W, H: post ? H - faixa : H, story: !post, aperto: !post && !!faixa, // story com patrocinadores: a faixa tapa abaixo de base
+      topo: !post ? 230 : faixa ? 54 : 64, base: !post ? 1920 - 270 - (faixa ? faixa + 26 : 0) : 1350 - (faixa ? faixa + 40 : 64), // com patrocinadores, o conceito tem menos altura
       d, nome: d.nome || 'Nome do aniversariante', papel: d.papel || '', t: data(d.data, d.hora), v: op.variante || 0, foto: op.foto, simbolo: op.simbolo, escala: e,
       frase: op.frase || frases(k, d)[0], adv,
       campo: d.campo || 'Estádio da Alagoa', campoCurto: campoCurto(d.campo || 'Estádio da Alagoa'),
@@ -154,7 +156,18 @@
       equipas: d.casa ? ['Fayal Sport Club', adv] : [adv, 'Fayal Sport Club'],
       equipa: escalao(d)
     };
-    c.save(); k.desenhar(c, p); c.restore();
+    c.save(); if (faixa && post) { c.beginPath(); c.rect(0, 0, W, p.H); c.clip(); } k.desenhar(c, p); c.restore();
+    if (faixa) patrocinios(c, pat, post ? [0, p.H, W, faixa, 0] : [40, 1920 - 270 - faixa, W - 80, faixa, 26]);
+  }
+
+  /* Faixa dos patrocinadores: sempre branca, para qualquer logótipo se ler, e todos com o mesmo peso visual. */
+  function patrocinios(c, l, [x, y, w, h, r]) {
+    c.save(); semSombra(c); c.globalAlpha = 1; caixa(c, x, y, w, h, r); c.fillStyle = COR.branco; c.fill(); if (!r) { c.fillStyle = COR.verde; c.fillRect(x, y, w, 6); y += 6; h -= 6; }
+    txt(c, 'Com o', x + 36, y + h / 2 - 5, { f: 'bd', t: 27, cor: COR.fundo }); txt(c, 'apoio de', x + 36, y + h / 2 + 25, { f: 'bd', t: 27, cor: COR.fundo });
+    const x0 = x + 160, lw = x + w - 24 - x0, cw = lw / l.length, mh = h - 26, mw = Math.min(cw - 22, 330), area = Math.min(mw * mh * .8, 21000);
+    c.imageSmoothingQuality = 'high';
+    l.forEach((i, n) => { const a = i.width / i.height, s = Math.min(Math.sqrt(area / a), mh, mw / a); c.drawImage(i, x0 + cw * (n + .5) - s * a / 2, y + h / 2 - s / 2, s * a, s); });
+    c.restore();
   }
 
   window.FSC = {

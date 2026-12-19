@@ -8,11 +8,11 @@ FSC.conceito({
     c.fillStyle = fundo; c.fillRect(0, 0, p.W, p.H);
     const y1 = p.base - 10, pw = 730, px = 300;
     // texto vertical na margem
-    c.save(); c.translate(232, p.H / 2); c.rotate(-Math.PI / 2);
-    txt(c, 'DIA DE JOGO', 0, 0, { f: 'xc', t: 260, encher: p.H - (p.story ? 520 : 110), a: 'center', cor: lado }); c.restore();
+    c.save(); c.translate(232, p.aperto ? 780 : p.H / 2); c.rotate(-Math.PI / 2);
+    txt(c, 'DIA DE JOGO', 0, 0, { f: 'xc', t: 260, encher: p.aperto ? 1330 : p.H - (p.story ? 520 : 110), a: 'center', cor: lado }); c.restore();
     rodar(c, px + pw / 2, p.H / 2, 1.6, () => {
       c.translate(-pw / 2, -p.H / 2);
-      const fim = p.story ? y1 + 30 : y1 + 10, z = 24;
+      const fim = p.aperto ? y1 - 26 : p.story ? y1 + 30 : y1 + 10, z = 24;
       sombra(c, 44, 14, .32); c.fillStyle = papel; c.beginPath(); c.moveTo(0, -60); c.lineTo(pw, -60); c.lineTo(pw, fim);
       const n = 18; for (let i = 0; i < n; i++) { const a = pw - pw * (i + .5) / n, b = pw - pw * (i + 1) / n; c.lineTo(a, fim + z); c.lineTo(b, fim); }
       c.fill(); semSombra(c);

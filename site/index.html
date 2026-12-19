@@ -177,6 +177,20 @@
     <p id="nota-foto" class="dica" role="status"></p>
     </div>
 
+    <div id="zona-patro" class="grupo">
+    <h2>Patrocinadores</h2>
+    <p id="patro-nota" class="dica" role="status"></p>
+    <div id="patros" class="patros"></div>
+    <details id="patro-gerir" class="so-admin gaveta"><summary>Acrescentar ou apagar</summary>
+      <label for="patro-nome">Nome do patrocinador</label><input id="patro-nome" maxlength="60" autocomplete="off">
+      <div class="linha"><label for="patro-ficheiro" class="leve botao">Carregar logótipo</label><input id="patro-ficheiro" type="file" accept="image/*" class="oculto"></div>
+      <p class="dica">Vai aparecer sobre fundo branco. O melhor é um PNG sem fundo, na versão a cores.</p>
+      <div id="patro-novo" hidden><img id="patro-previa" alt="Logótipo a guardar"><button type="button" id="patro-guardar" class="forte">Guardar patrocinador</button></div>
+      <p class="erro" id="patro-erro" role="alert"></p>
+      <ul id="patro-lista"></ul>
+    </details>
+    </div>
+
     <datalist id="papeis"></datalist><datalist id="clubes"></datalist><datalist id="competicoes"></datalist><datalist id="campos"></datalist>
   </form>
 </main>
@@ -275,6 +289,7 @@
 <script src="conceitos/fixos.js"></script>
 <script src="sessao.js"></script>
 <script src="app.js"></script>
+<script src="patrocinadores.js"></script>
 <script src="envios.js"></script>
 <script src="contas.js"></script>
 </body>
