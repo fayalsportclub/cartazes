@@ -1,4 +1,4 @@
-/* Todos os jogos do fim de semana num só cartaz: a agenda, antes, e os resultados, depois.
+/* Os jogos do fim de semana: a agenda, antes, e os resultados, depois. Benjamins, traquinas e petizes têm a sua agenda, sem resultados.
    Os resultados são sempre sóbrios: o mesmo tom em todas as linhas, ganhe quem ganhar. */
 {
   const { COR, txt, simbolo, Cap } = FSC, SEM = [''];
@@ -26,19 +26,26 @@
   }
   const nomes = j => { const a = j.adversario || 'Adversário'; return j.casa ? ['Fayal SC', a] : [a, 'Fayal SC']; };
 
+  /* linha da agenda: hora, escalão, campo e equipas */
+  const marcado = (c, j, y, R, T) => {
+      const t1 = Math.min(40, R * .31), t2 = Math.min(82, R * .5), th = Math.min(98, R * .66), x = 262, total = t1 * .75 + t2 * .95, b1 = y + (R - total) / 2 + t1 * .75, b2 = b1 + t2 * .95;
+      txt(c, FSC.data(j.data, j.hora).hora, 48, y + R / 2 + th * .36, { f: 'xc', t: th, max: 196, cor: T.num });
+      const e = txt(c, j.escalao, x, b1, { f: 'bd', t: t1, max: 430, cor: T.num }); if (j.campo) txt(c, j.campo, 1030, b1, { f: 'tx', t: t1, a: 'right', max: 768 - e.w - 30, cor: T.tinta });
+      txt(c, nomes(j).join(' × '), x - 1, b2, { f: 'xc', t: t2, max: 768, cor: T.tinta });
+    };
+
   FSC.fixo({
-    id: 'agenda', nome: 'Agenda do fim de semana', resumo: 'Os jogos de todos os escalões num só cartaz.', casa: SEM, fora: SEM, semFoto: true,
+    id: 'agenda', nome: 'Agenda do fim de semana', resumo: 'Os jogos de infantis para cima num só cartaz.', casa: SEM, fora: SEM, semFoto: true,
     desenhar(c, p) {
-      folha(c, p, FSC.fimDeSemana(p.d.jogos || []) ? 'FIM DE SEMANA' : 'OS NOSSOS JOGOS', (c, j, y, R, T) => {
-        const t1 = Math.min(40, R * .31), t2 = Math.min(82, R * .5), th = Math.min(98, R * .66), x = 262, total = t1 * .75 + t2 * .95, b1 = y + (R - total) / 2 + t1 * .75, b2 = b1 + t2 * .95;
-        txt(c, FSC.data(j.data, j.hora).hora, 48, y + R / 2 + th * .36, { f: 'xc', t: th, max: 196, cor: T.num });
-        const e = txt(c, j.escalao, x, b1, { f: 'bd', t: t1, max: 430, cor: T.num }); if (j.campo) txt(c, j.campo, 1030, b1, { f: 'tx', t: t1, a: 'right', max: 768 - e.w - 30, cor: T.tinta });
-        txt(c, nomes(j).join(' × '), x - 1, b2, { f: 'xc', t: t2, max: 768, cor: T.tinta });
-      });
+      folha(c, p, FSC.fimDeSemana(p.d.jogos || []) ? 'FIM DE SEMANA' : 'OS NOSSOS JOGOS', marcado);
     }
   });
   FSC.fixo({
-    id: 'resultados', nome: 'Resultados do fim de semana', resumo: 'Os resultados de todos os escalões, sempre no mesmo tom.', casa: SEM, fora: SEM, semFoto: true,
+    id: 'novos', nome: 'Os mais novos', resumo: 'Os jogos de benjamins, traquinas e petizes, sem resultados.', casa: SEM, fora: SEM, semFoto: true,
+    desenhar(c, p) { folha(c, p, 'OS MAIS NOVOS', marcado); }
+  });
+  FSC.fixo({
+    id: 'resultados', nome: 'Resultados do fim de semana', resumo: 'Os resultados de infantis para cima, sempre no mesmo tom.', casa: SEM, fora: SEM, semFoto: true,
     desenhar(c, p) {
       folha(c, p, 'RESULTADOS', (c, j, y, R, T) => {
         const t1 = Math.min(38, R * .29), t2 = Math.min(78, R * .47), tg = Math.min(100, R * .58), a = n(j.golos), b = n(j.golosAdv), nota = String(j.nota || '').trim(), total = t1 * .75 + t2 * 1.12, b1 = y + (R - total) / 2 + t1 * .75, b2 = b1 + t2 * 1.12, [e, d] = nomes(j);

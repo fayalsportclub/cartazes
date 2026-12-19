@@ -82,11 +82,11 @@ Parâmetros opcionais: `jogoId` (só os de um jogo) e `estado=publicado` (os já
 
 | Campo | Valores |
 |---|---|
-| `tipo` | `jogo`, `aniversario` (`jogoId` é `null` e não há `jogo`) ou `agenda` (todos os jogos do fim de semana num só cartaz: `jogoId` é `null` e, em vez de `jogo`, vem `jogos`, uma lista com `escalao`, `adversario`, `data`, `hora`, `campo` e `emCasa`) |
+| `tipo` | `jogo`, `aniversario` (`jogoId` é `null` e não há `jogo`) ou `agenda` (vários jogos do fim de semana num só cartaz: `jogoId` é `null` e, em vez de `jogo`, vem `jogos`, uma lista com `escalao`, `adversario`, `data`, `hora`, `campo` e `emCasa`) |
 | `formato` | `post` (4:5, para o feed) ou `story` (9:16) |
 | `imagem.url` | JPEG, acessível sem chave durante 24 horas. Serve diretamente à API de publicação da Meta. Não guardar este endereço: pedir um novo quando for preciso |
 
-Cada jogo pode ter vários cartazes: anúncio, equipa inicial (`titulo` começa por `Equipa inicial:`) e resultado (`Resultado:`), cada um em `post` e em `story`. O fim de semana tem outros dois: a agenda (`titulo` começa por `Agenda:`) e os resultados (`Resultados:`). A equipa inicial sai minutos antes do jogo: convém consultar mais vezes na hora anterior ao início.
+Cada jogo pode ter vários cartazes: anúncio, equipa inicial (`titulo` começa por `Equipa inicial:`) e resultado (`Resultado:`), cada um em `post` e em `story`. O fim de semana tem outros três: a agenda de infantis para cima (`titulo` começa por `Agenda:`), os resultados (`Resultados:`) e a agenda de benjamins, traquinas e petizes (`Os mais novos:`), que nunca tem resultados. A equipa inicial sai minutos antes do jogo: convém consultar mais vezes na hora anterior ao início.
 
 As imagens são apagadas 90 dias depois de criadas.
 

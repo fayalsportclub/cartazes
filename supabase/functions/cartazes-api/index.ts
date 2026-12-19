@@ -129,8 +129,8 @@ const ACOES: Record<string, { admin?: boolean; f: (eu: Obj, c: Obj) => Promise<u
   // A agenda do fim de semana é de todos: com valor guarda, sem valor devolve a mais recente.
   agenda: { f: async (eu, c) => {
     if (c.valor === undefined) { const [x] = await sql`select valor from cartazes.config where chave = 'agenda'`; return { valor: x?.valor ?? "" }; }
-    const v = texto(c.valor, 4000, 2); let j; try { j = JSON.parse(v); } catch { j = null; }
-    if (!Array.isArray(j?.jogos) || j.jogos.length > 10) throw new Erro(400, "Dados inválidos.");
+    const v = texto(c.valor, 8000, 2); let j; try { j = JSON.parse(v); } catch { j = null; }
+    if (!Array.isArray(j?.jogos) || j.jogos.length > 20) throw new Erro(400, "Dados inválidos.");
     await sql`insert into cartazes.config (chave, valor, por) values ('agenda', ${v}, ${eu.id}) on conflict (chave) do update set valor = excluded.valor, por = excluded.por, em = now()`; return {};
   } },
   aniversarios: { f: async () => ({ lista: await sql`
