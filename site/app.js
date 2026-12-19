@@ -68,7 +68,7 @@
   const fraseDe = p => p.texto ?? FSC.frases(con(p.id), E.dados)[p.n % 3];
   function montar() {
     const z = $('propostas'); z.replaceChildren(); z.classList.toggle('so', E.propostas.length === 1);
-    $('outras').hidden = aniv() || fixo(); $('cores').hidden = aniv(); $('zona-frase').hidden = fixo(); $('mudar-layout').hidden = !(aniv() && E.layout && admin()); $('fixar').hidden = !(aniv() && !E.layout && admin()); $('mesa').hidden = !E.propostas.length;
+    $('outras').hidden = aniv() || fixo(); $('cores').hidden = aniv() || semana(); $('zona-frase').hidden = fixo(); $('mudar-layout').hidden = !(aniv() && E.layout && admin()); $('fixar').hidden = !(aniv() && !E.layout && admin()); $('mesa').hidden = !E.propostas.length;
     if (!E.propostas.length) {
       const d = document.createElement('div'); d.className = 'vazio';
       d.innerHTML = '<h2>Não há conceitos no banco</h2><p>Recupera um dos que apagaste para voltares a criar cartazes.</p><button type="button" class="forte">Ver apagados</button>';
@@ -150,7 +150,7 @@
   $('tatica').append(...FSC.TATICAS.map(x => new Option(x, x))); E.jogo.tatica ||= sistemaBase();
   for (const k of EXTRA) $(k).addEventListener('input', e => {
     if (k === 'golos' || k === 'golosAdv') e.target.value = e.target.value.replace(/\D/g, '');
-    E.jogo[k] = e.target.value; $('erro-momento').hidden = true; if (k === 'onze' || k === 'suplentes' || k === 'tatica') fichas(); if (k === 'golos' || k === 'marcadores') marcadores(); guarda.gravar(); desenhar();
+    E.jogo[k] = e.target.value; $('erro-momento').hidden = true; if (k === 'onze' || k === 'suplentes' || k === 'tatica') fichas(); if (k === 'golos' || k === 'golosAdv' || k === 'marcadores') marcadores(); guarda.gravar(); desenhar();
   });
   /* O plantel como botões: os primeiros toques fazem a equipa inicial, pela ordem do sistema; os seguintes são suplentes. Tocar outra vez tira. */
   const linhas = s => String(s || '').split(/\n/).map(x => x.trim()).filter(Boolean);
@@ -174,6 +174,7 @@
   /* Cada toque num nome soma um golo. Mostra quem jogou, se a equipa inicial foi feita; senão, o plantel. */
   const golosDe = () => String(E.jogo.marcadores || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean).map(x => { const m = /^(.+?)\s*\((\d+)\)$/.exec(x); return m ? { nome: m[1], n: +m[2] } : { nome: x, n: 1 }; });
   function marcadores() {
+    $('regra-v').hidden = !FSC.goleada(E.jogo);
     const jogou = [...FSC.lista(E.jogo.onze), ...FSC.lista(E.jogo.suplentes)], l = (jogou.length ? jogou : FSC.lista(E.planteis[E.jogo.escalao])).map(x => x.nome), g = golosDe(), total = g.reduce((a, x) => a + x.n, 0), nossos = +E.jogo.golos || 0;
     $('conta-golos').textContent = total > nossos ? `Tens ${total} golos atribuídos, mas o resultado diz ${nossos}.` : total && total < nossos ? `${nossos - total === 1 ? 'Falta 1 golo' : `Faltam ${nossos - total} golos`} por atribuir.` : l.length && nossos && !total ? 'Toca em quem marcou. Dois toques são dois golos.' : '';
     $('escolher-golos').replaceChildren(...(l.length ? [...l, 'Autogolo'] : []).map(nome => {

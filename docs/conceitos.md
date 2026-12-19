@@ -15,7 +15,7 @@ Um ficheiro em `site/conceitos/<id>.js`, carregado em `site/index.html` **antes*
 Os ficheiros antigos **não se apagam**: há cartazes enviados que dependem deles.
 
 ## Cartazes fixos: não são conceitos
-A equipa inicial (onze, ou nove no futebol 9) e o resultado estão em `site/conceitos/fixos.js`, com um layout único e genérico. **A atualização semanal não lhes mexe, e os usos com `conceito` igual a `onze`, `resultado`, `agenda`, `resultados` ou `novos` ignoram-se** (os três últimos são os do fim de semana, em `site/conceitos/semana.js`): não se marcam como usados nem têm substituto.
+A equipa inicial (onze, ou nove no futebol 9) e o resultado estão em `site/conceitos/fixos.js`, com um layout único e genérico. **A atualização semanal não lhes mexe, e os usos com `conceito` igual a `onze`, `resultado`, `agenda`, `resultados`, `novos` ou `novosres` ignoram-se** (os quatro últimos são os do fim de semana, em `site/conceitos/semana.js`): não se marcam como usados nem têm substituto.
 - O resultado é sempre sóbrio e igual na vitória, no empate e na derrota, na imagem e na legenda. Sem frases, piadas ou cores que mudem com o marcador.
 - A equipa inicial existe para todos os escalões de futebol; nos que têm menores, a app lembra que é preciso autorização. O resultado mostra quem marcou os golos do Fayal, em todos os escalões, nunca os do adversário. O plantel está na base de dados (`cartazes.config`), nunca neste repositório, que é público. Não há cartaz de convocatória.
 

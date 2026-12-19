@@ -8,7 +8,7 @@ window.Patrocinadores = (() => {
   const opcoes = (s, v) => { s.append(...PARA.map(([a, b]) => new Option(b, a))); s.value = v; return s; }; opcoes($('patro-para'), 'todos');
   const C = () => window.Cartazes, serve = p => p.para === 'todos' || C().escaloes().some(e => p.para === e || p.para === (e.startsWith('Seniores') ? 'seniores' : 'formacao')), meus = () => lista.filter(serve);
   const escolhidos = () => { const l = meus().map(p => p.id), q = C().patrocinados(); return (q || []).filter(i => l.includes(i)).slice(0, MAX); };
-  const decidido = () => !!C().patrocinados(), CARTAZ = { anuncio: 'no anúncio', onze: 'na equipa inicial', resultado: 'no resultado', agenda: 'na agenda', resultados: 'nos resultados', novos: 'no cartaz dos mais novos' };
+  const decidido = () => !!C().patrocinados(), CARTAZ = { anuncio: 'no anúncio', onze: 'na equipa inicial', resultado: 'no resultado', agenda: 'na agenda', resultados: 'nos resultados', novos: 'na agenda da formação', novosres: 'nos resultados da formação' };
   const ramoDe = p => (p.ramo || '').trim().toLowerCase(), juntos = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`;
   /* Só avisa quando dois do mesmo ramo estão escolhidos para o mesmo cartaz. Não impede nada. */
   const concorrentes = ids => { const g = {}; for (const i of ids) { const p = lista.find(x => x.id === i); if (p && ramoDe(p)) (g[ramoDe(p)] ||= []).push(p); } return Object.values(g).filter(l => l.length > 1).map(l => `${juntos(l.map(p => p.nome))} são concorrentes (${l[0].ramo.trim().toLowerCase()}) e vão no mesmo cartaz.`); };

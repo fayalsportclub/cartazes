@@ -105,8 +105,11 @@
       <button type="button" data-ambito="jogo">Um jogo</button><button type="button" data-ambito="semana">Fim de semana</button>
     </div>
     <div id="f-semana" class="grupo" hidden>
+      <div class="seg momentos" role="group" aria-label="Escalões">
+        <button type="button" data-grupo="comp">Competição</button><button type="button" data-grupo="novos">Formação</button>
+      </div>
       <div class="seg momentos" role="group" aria-label="Tipo de cartaz">
-        <button type="button" data-momento="agenda">Agenda</button><button type="button" data-momento="resultados">Resultados</button><button type="button" data-momento="novos">Mais novos</button>
+        <button type="button" data-tipo="ag">Agenda</button><button type="button" data-tipo="res">Resultados</button>
       </div>
       <h2>Os jogos</h2>
       <p id="nota-semana" class="dica"></p>
@@ -145,6 +148,7 @@
         <div id="g-nos"><label for="golos">Fayal SC</label><input id="golos" inputmode="numeric" maxlength="3" autocomplete="off"></div>
         <div id="g-adv"><label for="golosAdv" id="r-adv">Adversário</label><input id="golosAdv" inputmode="numeric" maxlength="3" autocomplete="off"></div>
       </div>
+      <p id="regra-v" class="nota-menores" hidden>Mais de 10 golos de diferença: o cartaz e a legenda mostram só um V na equipa que venceu, sem o marcador nem os marcadores.</p>
       <div id="z-marcadores" class="grupo"><label for="marcadores">Quem marcou os nossos golos</label>
       <p id="menores-golos" class="nota-menores" hidden>Esta equipa tem menores. Publica só os nomes de quem tem autorização dos encarregados de educação.</p>
       <div id="escolher-golos" class="fichas"></div>
