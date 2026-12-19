@@ -59,7 +59,7 @@
     const x = 508, yc = prova ? meio + H * .13 : meio, t = Math.min(38, 31 * z), a = n(j.golos), b = n(j.golosAdv), nota = String(j.nota || '').trim(), marc = resultados && a && b, so = marc && FSC.goleada(j);
     if (prova) txt(c, prova + (marc && nota ? ` · ${M(nota)}` : ''), x, y + H * .3, { f: 'bd', t: Math.min(25, 19 * z), a: 'center', max: 450, cor: K.cinza });
     else if (marc && nota) txt(c, M(nota), x, y + H * .24, { f: 'bd', t: Math.min(25, 19 * z), a: 'center', max: 450, cor: K.cinza });
-    if (so) { const R = Math.min(34, 27 * z), vx = x + (j.casa === so > 0 ? -1 : 1) * 32; c.fillStyle = K.verde; c.beginPath(); c.arc(vx, yc, R, 0, 7); c.fill(); txt(c, 'V', vx, yc + R * .5, { f: 'bd', t: R * 1.4, a: 'center', cor: COR.branco }); }
+    if (so) { const R = Math.min(32, 25 * z), lado = j.casa === so > 0 ? -1 : 1; for (const [q, k, cor] of [['V', lado, K.verde], ['D', -lado, K.cinza]]) { const vx = x + k * (R + 5); c.fillStyle = cor; c.beginPath(); c.arc(vx, yc, R, 0, 7); c.fill(); txt(c, q, vx, yc + R * .5, { f: 'bd', t: R * 1.4, a: 'center', cor: COR.branco }); } }
     else if (marc) { const [g1, g2] = j.casa ? [a, b] : [b, a], tg = Math.min(68, 54 * z); txt(c, g1, x - 16, yc + tg * .36, { f: 'xc', t: tg, a: 'right', max: 62, cor: K.escuro }); txt(c, g2, x + 16, yc + tg * .36, { f: 'xc', t: tg, max: 62, cor: K.escuro }); c.fillStyle = K.escuro; c.fillRect(x - 8, yc - 2, 16, 4); }
     else txt(c, resultados && nota ? M(nota) : 'VS', x, yc + t * .36, { f: 'bd', t: resultados && nota ? t * .7 : t, a: 'center', max: 118, cor: resultados ? K.cinza : COR.fundo });
     const livre = marc ? 82 : resultados && nota ? 66 : 42, mx = 246 - livre; equipa(c, e, x - livre - mx / 2, yc, t, mx); equipa(c, f, x + livre + mx / 2, yc, t, mx);

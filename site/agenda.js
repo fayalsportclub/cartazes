@@ -49,7 +49,7 @@ window.Agenda = (() => {
     d.append(el('div', { className: 'par' }, campo('Escalão', e), campo('A nossa equipa', ns)), campo('Prova', pr), local, campo('Adversário', adv), el('div', { className: 'par' }, campo('Data', dt), campo('Hora', hr)), campo('Campo', cp), el('div', { className: 'linha' }, so, ap)); d.jogo = j; return d;
   }
   function cartaoResultado(j) {
-    const g = k => { const e = entrada(j, k, { inputMode: 'numeric', maxLength: 3 }); e.oninput = () => { e.value = j[k] = e.value.replace(/\D/g, ''); regra(); mudou(); }; return e; }, av = el('p', { className: 'dica', hidden: true, textContent: 'Mais de 10 golos de diferença: o cartaz mostra só um V na equipa que venceu.' }), regra = () => av.hidden = !FSC.goleada(j), nt = entrada(j, 'nota', { maxLength: 24, placeholder: 'Ex.: Adiado' }); nt.oninput = () => { j.nota = nt.value.trimStart(); mudou(); };
+    const g = k => { const e = entrada(j, k, { inputMode: 'numeric', maxLength: 3 }); e.oninput = () => { e.value = j[k] = e.value.replace(/\D/g, ''); regra(); mudou(); }; return e; }, av = el('p', { className: 'dica', hidden: true, textContent: 'Mais de 10 golos de diferença: o cartaz mostra só V em quem venceu e D em quem perdeu.' }), regra = () => av.hidden = !FSC.goleada(j), nt = entrada(j, 'nota', { maxLength: 24, placeholder: 'Ex.: Adiado' }); nt.oninput = () => { j.nota = nt.value.trimStart(); mudou(); };
     const [a, b] = equipas(j), d = el('div', { className: 'jogo' }, el('strong', { textContent: `${j.escalao}, ${FSC.data(j.data).dia}` }), el('div', { className: 'par' }, campo(a, g(j.casa ? 'golos' : 'golosAdv')), campo(b, g(j.casa ? 'golosAdv' : 'golos'))), av, campo('Nota, se não houve resultado', nt)); regra(); d.jogo = j; return d;
   }
   function lista() {

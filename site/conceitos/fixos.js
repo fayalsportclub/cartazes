@@ -3,7 +3,7 @@
 {
   const { COR, txt, par, caixa, foto, simbolo, Cap } = FSC, SEM = [''];
   const tema = p => p.v % 2 ? { fundo: COR.branco, tinta: COR.fundo, forte: COR.verde, fio: '#bfd8cc', num: COR.verde } : { fundo: COR.fundo, tinta: COR.branco, forte: COR.branco, fio: '#2c6b53', num: COR.ouro };
-  /* Regra do clube: com mais de 10 golos de diferença não se publica o marcador, só um V na equipa que venceu.
+  /* Regra do clube: com mais de 10 golos de diferença não se publica o marcador, só V em quem venceu e D em quem perdeu.
      Devolve 1 se venceu o Fayal, -1 se venceu o adversário, 0 se o marcador se publica. Só no futebol. */
   FSC.goleada = d => { const a = +d.golos, b = +d.golosAdv; return /basquet|v[oó]lei/i.test(d.escalao || '') || !/^\d+$/.test(String(d.golos ?? '')) || !/^\d+$/.test(String(d.golosAdv ?? '')) || Math.abs(a - b) <= 10 ? 0 : a > b ? 1 : -1; };
   /* «7 João Silva» → {n: '7', nome: 'João Silva'} */
@@ -39,7 +39,7 @@
   FSC.fixo({
     id: 'resultado', nome: 'Resultado', resumo: 'O resultado final, sempre no mesmo tom.', casa: SEM, fora: SEM,
     desenhar(c, p) {
-      const T = tema(p), d = p.d, v = x => /^\d+$/.test(String(x ?? '')) ? String(+x) : '–', so = FSC.goleada(d), nos = so ? (so > 0 ? 'V' : '') : v(d.golos), eles = so ? (so < 0 ? 'V' : '') : v(d.golosAdv), adv = p.adv;
+      const T = tema(p), d = p.d, v = x => /^\d+$/.test(String(x ?? '')) ? String(+x) : '–', so = FSC.goleada(d), nos = so ? (so > 0 ? 'V' : 'D') : v(d.golos), eles = so ? (so < 0 ? 'V' : 'D') : v(d.golosAdv), adv = p.adv;
       const E = d.casa ? [['Fayal SC', nos], [adv, eles]] : [[adv, eles], ['Fayal SC', nos]], golos = String(d.marcadores || '').split(/[\n;,]+/).map(x => x.trim()).filter(Boolean).join(', '), marc = !so && golos && `Marcadores do Fayal: ${golos}`, lm = marc ? Math.min(2, FSC.quebrar(c, marc, 'bd', 38, 976).length) : 0, nota = String(d.nota || '').trim();
       c.fillStyle = T.fundo; c.fillRect(0, 0, p.W, p.H);
       const extra = (lm ? 18 + 44 * lm : 0) + (nota ? 52 : 0), alto = 530 + extra, y0 = p.base - alto;
@@ -47,7 +47,7 @@
       else { c.fillStyle = COR.verde; c.fillRect(0, 0, p.W, y0); simbolo(c, p, 540, (p.topo - 20 + y0) / 2 + 8, (y0 - p.topo) * .74); }
       let y = y0 + 74; txt(c, 'Resultado final', 540, y, { f: 'bd', t: 46, a: 'center', cor: T.num });
       const k = y + 256; for (const [i, [n, g]] of E.entries()) { const x = i ? 786 : 294; txt(c, g, x, k, { f: 'xc', t: 300, a: 'center', max: 400, cor: T.forte }); txt(c, n, x, k + 76, { f: 'xc', t: 66, a: 'center', max: 452, cor: T.tinta }); }
-      if (!so) { c.fillStyle = T.fio; c.fillRect(512, k - 112, 56, 14); } y = k + 76;
+      c.fillStyle = T.fio; c.fillRect(512, k - 112, 56, 14); y = k + 76;
       if (nota) { y += 56; txt(c, nota, 540, y, { f: 'bd', t: 38, a: 'center', max: 960, cor: T.tinta }); }
       if (marc) { y += 60; par(c, marc, 540, y, { f: 'bd', t: 38, a: 'center', max: 976, linhas: 2, cor: T.tinta }); }
       c.fillStyle = T.fio; c.fillRect(48, p.base - 104, 984, 4); txt(c, p.comp, 540, p.base - 48, { f: 'bd', t: 42, a: 'center', max: 976, cor: T.tinta }); txt(c, `${Cap(p.t.longa)}, ${p.campo}`, 540, p.base + 2, { f: 'tx', t: 38, a: 'center', max: 976, cor: T.tinta });

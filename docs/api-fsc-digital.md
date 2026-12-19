@@ -86,7 +86,7 @@ Parâmetros opcionais: `jogoId` (só os de um jogo) e `estado=publicado` (os já
 | `formato` | `post` (4:5, para o feed) ou `story` (9:16) |
 | `imagem.url` | JPEG, acessível sem chave durante 24 horas. Serve diretamente à API de publicação da Meta. Não guardar este endereço: pedir um novo quando for preciso |
 
-Cada jogo pode ter vários cartazes: anúncio, equipa inicial (`titulo` começa por `Equipa inicial:`) e resultado (`Resultado:`), cada um em `post` e em `story`. O fim de semana tem outros quatro: de iniciados para cima, `Agenda:` e `Resultados:`; até infantis, `Agenda da formação:` e `Resultados da formação:` (é assim que o `titulo` começa). Com mais de 10 golos de diferença, o marcador não aparece no cartaz, no título nem na legenda: só quem venceu. A FSC Digital não o deve acrescentar. A equipa inicial sai minutos antes do jogo: convém consultar mais vezes na hora anterior ao início.
+Cada jogo pode ter vários cartazes: anúncio, equipa inicial (`titulo` começa por `Equipa inicial:`) e resultado (`Resultado:`), cada um em `post` e em `story`. O fim de semana tem outros quatro: de iniciados para cima, `Agenda:` e `Resultados:`; até infantis, `Agenda da formação:` e `Resultados da formação:` (é assim que o `titulo` começa). Com mais de 10 golos de diferença, o marcador não aparece no cartaz, no título nem na legenda: só V em quem venceu e D em quem perdeu. A FSC Digital não o deve acrescentar. A equipa inicial sai minutos antes do jogo: convém consultar mais vezes na hora anterior ao início.
 
 As imagens são apagadas 90 dias depois de criadas.
 
