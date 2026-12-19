@@ -85,8 +85,8 @@ window.Agenda = (() => {
     e: m => ['agenda', 'resultados', 'novos', 'novosres'].includes(m), preparar: o => Object.assign(cfg, o), falta, legenda, gravar,
     entrar(v) { G = ler(v); pendente = false; aberto = null; },
     mostrar(m) { const nova = m !== vista || !$('jogos-semana').children.length; vista = m; $('erro-semana').hidden = true; if (nova) aberto = null; document.querySelectorAll('[data-grupo]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.grupo === 'novos') === eNovo(m))); document.querySelectorAll('[data-tipo]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tipo === 'res') === eRes(m))); lista(); }, atualizar,
-    /* Depois de começar o primeiro jogo, abre nos resultados. */
-    inicial: () => { if (!doCartaz('agenda').length && G.jogos.length) G.jogos.some(x => x.data < hoje()) ? 'novosres' : 'novos'; const j = doCartaz('agenda').sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora))[0], d = new Date(); return j && `${j.data}${j.hora}` < `${iso(d)}${d.toTimeString().slice(0, 5)}` ? 'resultados' : 'agenda'; },
+    /* Abre no grupo que tem jogos (a competição, se houver nos dois). Depois de começar o primeiro jogo, abre nos resultados. */
+    inicial: () => { const nv = !doCartaz('agenda').length && !!doCartaz('novos').length, j = doCartaz(nv ? 'novos' : 'agenda').sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora))[0], d = new Date(); return juntar2(nv, !!j && `${j.data}${j.hora}` < `${iso(d)}${d.toTimeString().slice(0, 5)}`); },
     dados: () => { ordenar(); const l = JSON.parse(JSON.stringify(doCartaz(C()?.momento()))); return { data: l[0]?.data || sabado(), hora: '', escalao: '', adversario: 'Fim de semana', competicao: '', campo: '', casa: true, jogos: l }; },
     escaloes: () => [...new Set(doCartaz(C()?.momento()).map(j => j.escalao))],
     patros(m, l) { if (l) { G.patros = { ...G.patros, [m]: l }; mudou(); } return G.patros[m]; },
