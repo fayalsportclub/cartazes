@@ -11,12 +11,17 @@ Um ficheiro em `site/conceitos/<id>.js`, carregado em `site/index.html` **antes*
 | `substitui: '<id>'` | Quando aprovado, tira do banco esse conceito, se já tiver sido usado |
 | `soPico: true` | Só é proposto em jogos no Pico |
 | `soSeniores: true` | Só é proposto para seniores |
+| `permanente: true` | Nunca é substituído, mesmo depois de usado |
 | `linha: 'foto'` | Linha fotográfica: há sempre um destes nas três propostas, e nunca é substituído |
 
 Os ficheiros antigos **não se apagam**: há cartazes enviados que dependem deles.
 
 ## Linha fotográfica
-Pedida pelo Sandro a 19/12/2026, com cartazes de grandes clubes como referência: a foto manda, letra gigante, pouco texto, muito ar. Estão em `site/conceitos/fotograficos.js` (Título vertical, Foto inteira, Letra gigante, Selo dos correios). São permanentes: **não se criam substitutos para eles, mesmo que já usados**. Dos conceitos novos de cada semana, pelo menos um deve seguir esta linha, com `linha: 'foto'` e `proposta`. Correção do Sandro no mesmo dia: a foto ocupa cerca de dois terços e «PRÓXIMO JOGO» é só um rótulo discreto; nunca deve ser o maior elemento do cartaz. O destaque é da foto e das equipas. Servem de referência de estilo, nunca para copiar o cartaz de outro clube.
+Pedida pelo Sandro a 19/12/2026, com cartazes de grandes clubes como referência: a foto manda, pouco texto, muito ar. Estão em `site/conceitos/fotograficos.js`: Título vertical, Foto inteira, Dia de Fayal (id `letra-gigante`) e Selo dos correios. São permanentes: **não se criam substitutos para eles, mesmo que já usados**. Dos conceitos novos de cada semana, pelo menos um deve seguir esta linha, com `linha: 'foto'` e `proposta`. Servem de referência de estilo, nunca para copiar o cartaz de outro clube.
+
+Correções do Sandro: a foto ocupa o cartaz todo e as letras vão por cima dela, atrás da pessoa; nunca numa coluna que lhe roube espaço. «PRÓXIMO JOGO» não pode abafar o resto. Os dados do jogo vão em três ou quatro linhas pequenas.
+
+O Frente a frente (`site/conceitos/frente-a-frente.js`) só leva os dois emblemas e também é permanente (`permanente: true`). O emblema do adversário junta-se na app (`site/emblemas.js`), fica só no aparelho e chega ao conceito em `p.emblema`; sem ele, `FSC.desenharEmblema` faz um escudo com as iniciais.
 
 Quando a app tira o fundo, `p.foto` traz também `original` (a fotografia inteira) e `corte` (`[x, y, largura, altura]` da pessoa na original): dá para pôr a pessoa à frente das letras com o cenário atrás. Na ferramenta de revisão é a foto `o`.
 

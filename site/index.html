@@ -135,6 +135,14 @@
     <label for="adversario">Adversário</label>
     <input id="adversario" list="clubes" autocomplete="off" placeholder="Ex.: FC Flamengos">
     <p class="erro" id="erro-adv" hidden>Indica o adversário para descarregares o cartaz.</p>
+    <div id="emblema" hidden>
+      <img id="emblema-img" alt="Emblema do adversário" hidden>
+      <button type="button" class="leve" id="emblema-por">Juntar emblema do adversário</button>
+      <button type="button" class="leve" id="emblema-tirar" hidden>Tirar</button>
+      <input id="emblema-ficheiro" type="file" accept="image/*" hidden>
+      <p class="dica">Opcional. Aparece no cartaz Frente a frente.</p>
+      <p class="erro" id="erro-emblema" role="alert" hidden></p>
+    </div>
     <div class="par">
       <div><label for="data">Data</label><input id="data" type="date"></div>
       <div><label for="hora">Hora</label><input id="hora" type="time"></div>
@@ -311,12 +319,14 @@
 <script src="conceitos/pico-montanha.js"></script>
 <script src="conceitos/pico-vigia.js"></script>
 <script src="conceitos/fotograficos.js"></script>
+<script src="conceitos/frente-a-frente.js"></script>
 <script src="conceitos/aniversarios.js"></script>
 <script src="conceitos/fixos.js"></script>
 <script src="conceitos/semana.js"></script>
 <script src="sessao.js"></script>
 <script src="agenda.js"></script>
 <script src="app.js"></script>
+<script src="emblemas.js"></script>
 <script src="patrocinadores.js"></script>
 <script src="envios.js"></script>
 <script src="contas.js"></script>

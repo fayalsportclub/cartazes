@@ -67,7 +67,7 @@
       if (ih * s > h) dy = Math.min(y + (o.folga || 0), dy + (ih * s - h) * (1 - fy) );
     } else {
       s = Math.max(w / iw, h / ih) * z;
-      dx = Math.min(x, Math.max(x + w - iw * s, x + w / 2 - fx * iw * s));
+      dx = Math.min(x, Math.max(x + w - iw * s, x + w * (o.cx || .5) - fx * iw * s));
       dy = Math.min(y, Math.max(y + h - ih * s, y + h * 0.42 - fy * ih * s));
     }
     c.imageSmoothingQuality = 'high';
@@ -150,7 +150,7 @@
       W, H: post ? H - faixa : H, story: !post, aperto: !post && !!faixa, // story com patrocinadores: a faixa tapa abaixo de base
       topo: !post ? 230 : faixa ? 54 : 64, base: !post ? 1920 - 270 - (faixa ? 166 : 0) : 1350 - (faixa ? faixa + 40 : 64), // com patrocinadores, o conceito tem menos altura
       d, nome: d.nome || 'Nome do aniversariante', papel: d.papel || '', t: data(d.data, d.hora), v: op.variante || 0, foto: op.foto, simbolo: op.simbolo, escala: e,
-      frase: op.frase || frases(k, d)[0], adv,
+      frase: op.frase || frases(k, d)[0], adv, emblema: op.emblema || window.FSC.emblema?.(adv) || null,
       campo: d.campo || 'Estádio da Alagoa', campoCurto: campoCurto(d.campo || 'Estádio da Alagoa'),
       comp: escalao(d) + (d.competicao ? ', ' + d.competicao : ''), prova: d.competicao || '', jogo: d.casa ? `Fayal SC × ${adv}` : `${adv} × Fayal SC`,
       equipas: d.casa ? ['Fayal Sport Club', adv] : [adv, 'Fayal Sport Club'],
@@ -170,8 +170,18 @@
     c.restore();
   }
 
+  /* Emblema do adversário, se alguém o juntou neste aparelho; se não, um escudo neutro com as iniciais. */
+  function emblema(c, p, x, y, w, h) {
+    const i = p.emblema;
+    if (i) { const s = Math.min(w / i.width, h / i.height); c.imageSmoothingQuality = 'high'; c.drawImage(i, x - i.width * s / 2, y - i.height * s / 2, i.width * s, i.height * s); return; }
+    const l = h * .74, a = y - h / 2; c.save(); c.beginPath(); c.moveTo(x - l / 2, a + h * .06); c.quadraticCurveTo(x - l * .2, a + h * .07, x, a); c.quadraticCurveTo(x + l * .2, a + h * .07, x + l / 2, a + h * .06); c.lineTo(x + l / 2, a + h * .56); c.quadraticCurveTo(x + l * .46, a + h * .86, x, a + h); c.quadraticCurveTo(x - l * .46, a + h * .86, x - l / 2, a + h * .56); c.closePath();
+    c.fillStyle = 'rgba(255,255,255,.10)'; c.fill(); c.strokeStyle = COR.branco; c.lineWidth = h * .022; c.lineJoin = 'round'; c.stroke(); c.restore();
+    const q = p.adv.split(/\s+/).filter(s => !/^(d[aeo]s?|e)$/i.test(s)), n = q.length > 1 ? q.map(s => /^[A-Z]{2,4}$/.test(s) ? s : s[0]).join('').slice(0, 4) : p.adv.slice(0, 3), t = txt(c, n.toUpperCase(), 0, 0, { f: 'xc', t: h * .38, max: l * .74, medir: 1 }).t;
+    txt(c, n.toUpperCase(), x, y + t * .33, { f: 'xc', t, a: 'center' });
+  }
+
   window.FSC = {
-    COR, fonte, txt, par, quebrar, caixa, rodar, sombra, semSombra, foto, simbolo, prepararSimbolo, codigoBarras, data, Cap, campoCurto, frases, render,
+    COR, fonte, txt, par, quebrar, caixa, rodar, sombra, semSombra, foto, simbolo, desenharEmblema: emblema, prepararSimbolo, codigoBarras, data, Cap, campoCurto, frases, render,
     seniores: d => escalao(d).startsWith('Seniores'), fixos, fixo: k => fixos.push({ ...k, fixo: true }),
     conceitos, aniversarios, aniversario: k => aniversarios.push(k), conceito: k => conceitos.push(k)
   };

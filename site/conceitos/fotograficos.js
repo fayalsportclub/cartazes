@@ -10,10 +10,10 @@
   /* Enche o retângulo com a foto. Devolve a função que volta a desenhar só a pessoa, no mesmo sítio, até ao limite dado; null se não houver recorte. */
   function cena(c, p, x, y, w, h, o = {}) {
     const f = p.foto, ori = f?.recorte && f.original && f.corte;
-    if (!f || !f.recorte) { foto(c, p, x, y, w, h); return null; }
+    if (!f || !f.recorte) { foto(c, p, x, y, w, h, { cx: o.cx }); return null; }
     if (!ori) return (x0 = x, x1 = x + w) => { c.save(); c.beginPath(); c.rect(x0, y, x1 - x0, h); c.clip(); pessoa(c, p, x, y + h * (o.ar ?? .1), w, h * (1 - (o.ar ?? .1)), o.aperto || 1.2); c.restore(); };
     const i = f.original, [a, b, cw, ch] = f.corte, s = Math.max(w / i.width, h / i.height) * (f.zoom || 1), px = a + f.x * cw, py = b + f.y * ch;
-    const dx = lim(x + w - i.width * s, x, x + w / 2 - px * s), dy = lim(y + h - i.height * s, y, y + h * .4 - py * s);
+    const dx = lim(x + w - i.width * s, x, x + w * (o.cx || .5) - px * s), dy = lim(y + h - i.height * s, y, y + h * .4 - py * s);
     c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.imageSmoothingQuality = 'high'; c.drawImage(i, dx, dy, i.width * s, i.height * s); c.restore();
     return (x0 = x, x1 = x + w) => { c.save(); c.beginPath(); c.rect(x0, y, x1 - x0, h); c.clip(); c.imageSmoothingQuality = 'high'; c.drawImage(f.img, dx + a * s, dy + b * s, cw * s, ch * s); c.restore(); };
   }
@@ -22,27 +22,29 @@
   function tingir(c, x, y, w, h, cor, k) { c.save(); c.globalCompositeOperation = 'color'; c.fillStyle = cor; c.fillRect(x, y, w, h); c.globalCompositeOperation = 'multiply'; c.globalAlpha = k; c.fillRect(x, y, w, h); c.restore(); }
   function riscas(c, x, y, w, h, a, b, n) { c.fillStyle = a; c.fillRect(x, y, w, h); c.fillStyle = b; for (let i = 0; i < n; i += 2) c.fillRect(x + i * w / n, y, w / n, h); }
 
+  /* Escurece para o verde, do lado e do fundo, para as letras brancas se lerem sobre qualquer fotografia. */
+  function lado(c, w, h, cor, ...l) { const g = c.createLinearGradient(0, 0, w, 0); l.forEach((q, n) => g.addColorStop(n / (l.length - 1), `rgba(${cor},${q})`)); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+  const M = s => String(s).toLocaleUpperCase('pt');
+
   FSC.conceito({
-    id: 'titulo-vertical', nome: 'Título vertical', resumo: 'A foto de um lado, as equipas e a hora do outro.', linha: 'foto',
+    id: 'titulo-vertical', nome: 'Título vertical', resumo: 'A foto ocupa o cartaz todo; «próximo jogo» sobe pela esquerda, atrás da pessoa.', linha: 'foto',
     casa: ['Lugar marcado na bancada.', 'A casa é nossa. Vem enchê-la.', 'Só faltas tu.'], fora: ['Onde joga o Fayal, estamos nós.', 'Vamos juntos.', 'A nossa voz também viaja.'],
     desenhar(c, p) {
-      const X = 700, claro = p.v % 2 === 1, tinta = claro ? COR.verde : COR.branco, fim = p.story ? 1920 : p.H, m = (X + p.W) / 2, larg = p.W - X - 56, y0 = p.topo, y1 = p.base;
-      if (semCenario(p)) riscas(c, 0, 0, X, fim, COR.verde, COR.folha, 6);
-      const gente = cena(c, p, 0, 0, X, fim, { ar: .16, aperto: 1.6 });
-      const g = c.createLinearGradient(X, 0, p.W, fim); if (claro) { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e3f1ea'); } else { g.addColorStop(0, COR.verde); g.addColorStop(1, '#00301f'); } c.fillStyle = g; c.fillRect(X, 0, p.W - X, fim);
-      // equipas, de baixo para cima: são elas que têm o peso; «próximo jogo» é só o rótulo
-      const M = s => s.toLocaleUpperCase('pt'), [A, B] = (p.d.casa ? ['Fayal', p.adv] : [p.adv, 'Fayal']).map(M), E = [];
-      [A, B].forEach((s, n) => { let t = 128, l; for (;;) { l = FSC.quebrar(c, s, 'xc', t, larg); if ((l.length < 3 && l.every(q => txt(c, q, 0, 0, { f: 'xc', t, medir: 1 }).w <= larg)) || t < 30) break; t *= .95; } if (n) E.push(['×', 62, 1]); l.forEach((q, i) => E.push([q, t, 0, i && /[ÀÁÂÃÉÊÍÓÔÕÚ]/.test(q) ? t * .16 : 0])); });
-      const alt = E.reduce((u, [, t, , g = 0]) => u + t * .7 + 20 + g, -20), b = y1 - 178 - alt - 44, a = y0 + 250;
-      const L = b - a, t = Math.min(88, 100 * L / txt(c, 'PRÓXIMO JOGO', 0, 0, { f: 'xc', t: 100, medir: 1 }).w), w = txt(c, 'PRÓXIMO JOGO', 0, 0, { f: 'xc', t, medir: 1 }).w;
-      if (gente) { sombra(c, 40, 0, .35); gente(0, p.W); semSombra(c); degrade(c, X, b - 16, p.W - X, 38, claro ? '238,247,242' : '0,70,47', 0, 1); c.fillStyle = claro ? '#eef7f2' : '#00462f'; c.fillRect(X, b + 21, p.W - X, fim - b); }
-      rodar(c, m + t * .35, b - (L - w) / 2, -90, () => txt(c, 'PRÓXIMO JOGO', 0, 0, { f: 'xc', t, cor: tinta }));
-      degrade(c, 0, y1 - 250, X, fim - y1 + 250, '0,40,26', 0, .85);
-      simbolo(c, p, m, y0 + 62, 138); par(c, p.comp, m, y0 + 172, { f: 'bd', t: 31, max: larg, linhas: 2, a: 'center', cor: tinta });
-      let y = b + 44; E.forEach(([q, k, x, g = 0]) => { y += k * .7 + g; txt(c, q, m, y, { f: 'xc', t: k, a: 'center', max: larg, cor: x ? (claro ? COR.folha : COR.ouro) : tinta }); y += 20; });
-      txt(c, p.t.hora, m, y1 - 78, { f: 'xc', t: 96, a: 'center', max: larg, cor: claro ? COR.folha : COR.ouro });
-      txt(c, Cap(p.t.longa), m, y1 - 30, { f: 'tx', t: 32, a: 'center', max: larg, cor: tinta }); par(c, p.campo, m, y1 + 8, { f: 'tx', t: 30, a: 'center', max: larg, linhas: 1, cor: tinta });
-      par(c, p.frase, 44, y1, { f: 'bd', t: 40, max: FSC.quebrar(c, p.frase, 'bd', 40, X - 84).length > 1 ? 440 : X - 84, linhas: 3, base: 'baixo', e: 1.12 });
+      const cima = p.v % 2 === 1, fim = p.story ? 1920 : p.H, X = 60, y0 = p.topo, y1 = p.base + (p.story ? p.aperto ? -8 : 0 : 8), sc = semCenario(p);
+      if (sc) { const g = c.createRadialGradient(660, fim * .4, 60, 660, fim * .42, 1000); g.addColorStop(0, COR.verde); g.addColorStop(1, '#00231a'); c.fillStyle = g; c.fillRect(0, 0, p.W, fim); }
+      let gente;
+      if (sc) gente = () => { c.save(); c.beginPath(); c.rect(0, 0, p.W, fim); c.clip(); { const t = y0 + (cima ? 200 : 60); pessoa(c, p, 250, t, p.W - 250, fim - t, p.story ? 1.6 : 1.25); }; c.restore(); }; else { const t = cima && p.foto ? y0 + 140 : 0; c.fillStyle = '#001a11'; c.fillRect(0, 0, p.W, fim); gente = cena(c, p, 0, t, p.W, fim - t, { cx: .66 }); } // com os dados em cima, a foto começa mais abaixo, para não tapar o rosto
+      c.fillStyle = 'rgba(0,26,17,.16)'; c.fillRect(0, 0, p.W, fim); lado(c, 620, fim, '0,26,17', .72, .5, 0);
+      if (cima) { c.fillStyle = '#001a11'; if (p.foto) c.fillRect(0, 0, p.W, y0 + 141); degrade(c, 0, p.foto ? y0 + 140 : 0, p.W, p.foto ? 240 : y0 + 280, '0,26,17', p.foto ? 1 : .8, .55, 0); }
+      const info = 176, a = cima ? y0 + info + 30 : y0, b = cima ? y1 : y1 - info - 34, t = txt(c, 'PRÓXIMO JOGO', 0, 0, { f: 'xc', t: 100, encher: b - a, medir: 1 }).t, k = Math.min(t, 250);
+      rodar(c, X + k * .7, b, -90, () => txt(c, 'PRÓXIMO JOGO', 0, 0, { f: 'xc', t: k }));
+      if (gente) { sombra(c, 34 * p.escala, 0, .45); gente(); semSombra(c); }
+      if (!cima) degrade(c, 0, y1 - info - 48, p.W, fim - y1 + info + 48, '0,26,17', 0, .8, .9, .95);
+      if (cima) { const g = c.createRadialGradient(1040, y1, 40, 1040, y1, 700); g.addColorStop(0, 'rgba(0,26,17,.85)'); g.addColorStop(1, 'rgba(0,26,17,0)'); c.fillStyle = g; c.fillRect(300, y1 - 700, p.W - 300, 700 + fim - y1); }
+      let y = cima ? y0 + 34 : y1 - 128; const L = (s, f, t, m, e) => { txt(c, s, X, y, { f, t, max: m }); y += e; };
+      L(M(p.jogo), 'xc', 62, cima ? 800 : 960, 50); L(M(`${p.t.longa}  |  ${p.t.hora}`), 'bd', 36, cima ? 800 : 960, 42); L(M(p.campo), 'bd', 32, cima ? 800 : 640, 40); L(p.comp, 'tx', 31, cima ? 800 : 640, 0);
+      simbolo(c, p, 966, y0 + 62, 150);
+      par(c, p.frase, 1030, y1 - (cima ? 0 : 8), { f: 'bd', t: cima ? 34 : 30, max: cima ? 620 : 300, linhas: 2, base: 'baixo', a: 'right' });
     }
   });
 
@@ -61,20 +63,31 @@
     }
   });
 
+  /* Contorno de escudo em néon, muito maior do que o cartaz: só se veem bocados. */
+  function neon(c, p, x, y, h) {
+    const w = h * .78, e = new Path2D(); e.moveTo(x, y - h * .5); e.quadraticCurveTo(x + w * .26, y - h * .40, x + w * .5, y - h * .42); e.lineTo(x + w * .5, y + h * .08); e.quadraticCurveTo(x + w * .46, y + h * .36, x, y + h * .5); e.quadraticCurveTo(x - w * .46, y + h * .36, x - w * .5, y + h * .08); e.lineTo(x - w * .5, y - h * .42); e.quadraticCurveTo(x - w * .26, y - h * .40, x, y - h * .5); e.closePath();
+    c.save(); c.lineJoin = 'round'; c.shadowColor = '#12e08f'; c.shadowBlur = 70 * p.escala; c.strokeStyle = '#17b877'; c.lineWidth = 20; c.stroke(e); c.shadowBlur = 26 * p.escala; c.strokeStyle = '#eafff5'; c.lineWidth = 9; c.stroke(e); c.restore();
+  }
+  function cortina(c, w, h) { c.fillStyle = '#00281c'; c.fillRect(0, 0, w, h); for (let x = -20, n = 0; x < w; n++) { const l = 46 + (n * 37) % 52, g = c.createLinearGradient(x, 0, x + l, 0); g.addColorStop(0, 'rgba(0,12,8,.75)'); g.addColorStop(.5, 'rgba(0,121,79,.38)'); g.addColorStop(1, 'rgba(0,12,8,.75)'); c.fillStyle = g; c.fillRect(x, 0, l + 1, h); x += l; } }
+
   FSC.conceito({
-    id: 'letra-gigante', nome: 'Letra gigante', resumo: 'FAYAL repetido de cima a baixo, com a pessoa à frente das letras.', linha: 'foto',
-    casa: ['Ouve-se melhor da bancada.', 'Diz-se com a voz toda.', 'Cinco letras. Um lugar para ti.'], fora: ['Ouve-se em qualquer campo.', 'Diz-se com a voz toda.', 'Cinco letras que viajam connosco.'],
+    id: 'letra-gigante', nome: 'Dia de Fayal', resumo: '«Dia de Fayal» no topo, com a pessoa à frente das letras.', linha: 'foto',
+    casa: ['Vemo-nos na bancada.', 'Diz-se com a voz toda.', 'Cinco letras. Um lugar para ti.'], fora: ['Ouve-se em qualquer campo.', 'Diz-se com a voz toda.', 'Cinco letras que viajam connosco.'],
     desenhar(c, p) {
-      const claro = p.v % 2 === 1, fim = p.story ? 1920 : p.H, y0 = p.topo, y1 = p.base, cor = claro ? COR.verde : COR.branco, corta = !!p.foto?.recorte; c.fillStyle = claro ? '#eef6f1' : COR.verde; c.fillRect(0, 0, p.W, fim);
-      const pe = y1 - 236, t = txt(c, 'FAYAL', 0, 0, { f: 'xc', t: 300, encher: 1000, medir: 1 }).t, alto = t * .7;
-      const linha = (y, cheia) => { c.font = FSC.fonte('xc', t); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; if (cheia) { c.fillStyle = cor; c.fillText('FAYAL', 38, y); } else { c.strokeStyle = cor; c.globalAlpha = .55; c.lineWidth = 5; c.lineJoin = 'round'; c.strokeText('FAYAL', 38, y); c.globalAlpha = 1; } };
-      const topo = y0 + 66;
-      if (corta || !p.foto) { c.save(); c.beginPath(); c.rect(0, topo, p.W, pe - topo); c.clip(); for (let n = 0; n < 5; n++) linha(topo + alto + 6 + n * (alto + 34), n === 0); c.restore(); if (corta) { c.save(); c.beginPath(); c.rect(0, 0, p.W, pe); c.clip(); pessoa(c, p, 60, topo + alto * .3, 960, pe - topo - alto * .3, 1.1); c.restore(); } else simbolo(c, p, 540, (topo + alto + pe) / 2 + 10, pe - topo - alto - 70); }
-      else { linha(topo + alto + 4, true); const fy = topo + alto * .78; foto(c, p, 38, fy, 1004, pe - fy); }
-      txt(c, p.comp, 42, y0 + 34, { f: 'bd', t: 38, max: 996, cor: cor });
-      c.fillStyle = claro ? COR.verde : COR.fundo; c.fillRect(0, pe, p.W, fim - pe); const h = txt(c, p.t.hora, 1038, y1 - 22, { f: 'xc', t: 210, a: 'right', max: 400, cor: COR.ouro }), mx = 984 - h.w - 30;
-      txt(c, p.jogo, 42, y1 - 138, { f: 'xc', t: 82, max: mx }); txt(c, Cap(p.t.longa), 43, y1 - 84, { f: 'bd', t: 42, max: mx }); txt(c, p.campo, 43, y1 - 38, { f: 'tx', t: 36, max: mx }); txt(c, p.frase, 43, y1 + 12, { f: 'tx', t: 34, max: 980, cor: COR.claro });
-      if (p.foto) simbolo(c, p, 954, pe - 84, 150);
+      const fim = p.story ? 1920 : p.H, y0 = p.topo, y1 = p.base + (p.story ? p.aperto ? -26 : 0 : 4), f = p.foto, estudio = !f || f.recorte && (p.v % 2 === 0 || semCenario(p));
+      const t = txt(c, 'FAYAL', 0, 0, { f: 'xp', t: 200, encher: 964, medir: 1 }).t, alto = t * .7, pe = y0 + 62 + alto; let gente = null;
+      if (estudio) { cortina(c, p.W, fim); neon(c, p, 540, fim * .5, fim * 1.12); if (f) gente = () => { c.save(); c.beginPath(); c.rect(0, 0, p.W, fim); c.clip(); pessoa(c, p, 60, pe - alto * .62, 960, fim - pe + alto * .62, p.story ? 1.9 : 1.3); c.restore(); }; }
+      else {
+        const t0 = f.recorte ? 0 : pe - alto * .75; c.fillStyle = '#001a11'; c.fillRect(0, 0, p.W, fim); gente = cena(c, p, 0, t0, p.W, fim - t0); // sem recorte, a foto começa a meio das letras, para não tapar o rosto
+        c.fillStyle = 'rgba(0,26,17,.22)'; c.fillRect(0, 0, p.W, fim); if (t0) degrade(c, 0, t0 - 2, p.W, alto + 120, '0,26,17', 1, .6, 0); else degrade(c, 0, 0, p.W, pe + 260, '0,26,17', .85, .62, 0);
+      }
+      const D = [...'DIA DE']; let x = 62; D.forEach(i => { x += txt(c, i, x, y0 + 36, { f: 'xc', t: 56 }).w + 16; });
+      txt(c, 'FAYAL', 54, pe, { f: 'xp', t });
+      if (gente) { sombra(c, 34 * p.escala, 0, .5); gente(); semSombra(c); } else if (!f) simbolo(c, p, 540, (pe + y1 - 190) / 2 + 10, Math.min(560, y1 - 260 - pe));
+      degrade(c, 0, y1 - 400, p.W, fim - y1 + 400, '0,26,17', 0, .86, .97);
+      const J = M(p.jogo), m = f ? 790 : 960; txt(c, J, 60, y1 - 106, { f: 'xc', t: 84, max: m }); txt(c, M(`${p.t.longa}  |  ${p.t.hora}`), 61, y1 - 58, { f: 'bd', t: 36, max: m }); txt(c, M(p.campo), 61, y1 - 18, { f: 'bd', t: 32, max: m }); txt(c, p.comp, 61, y1 + 20, { f: 'tx', t: 31, max: m });
+      par(c, p.frase, 61, y1 - 196, { f: 'bd', t: 38, max: 620, linhas: 2, base: 'baixo', cor: COR.claro });
+      if (f) simbolo(c, p, 950, y1 - 66, 156);
     }
   });
 

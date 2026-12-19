@@ -37,7 +37,7 @@
      Com substitui: 'id', tiram esse conceito do banco se ele já tiver sido usado. */
   const aprovado = k => !ficha(k.id).apagado && (!k.proposta || ficha(k.id).aprovado);
   /* Os da linha fotográfica (linha: 'foto') ficam sempre no banco: o que muda é a foto. Há sempre um nas três propostas. */
-  const substituido = k => k.linha !== 'foto' && !!ficha(k.id).usos?.length && FSC.conceitos.some(n => n.substitui === k.id && aprovado(n));
+  const substituido = k => k.linha !== 'foto' && !k.permanente && !!ficha(k.id).usos?.length && FSC.conceitos.some(n => n.substitui === k.id && aprovado(n));
   const vivos = () => FSC.conceitos.filter(k => aprovado(k) && !substituido(k));
   const porAprovar = () => FSC.conceitos.filter(k => k.proposta && !ficha(k.id).aprovado && !ficha(k.id).apagado);
   const noPico = d => {
