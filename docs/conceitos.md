@@ -15,9 +15,9 @@ Um ficheiro em `site/conceitos/<id>.js`, carregado em `site/index.html` **antes*
 Os ficheiros antigos **não se apagam**: há cartazes enviados que dependem deles.
 
 ## Cartazes fixos: não são conceitos
-O onze inicial e o resultado estão em `site/conceitos/fixos.js`, com um layout único e genérico. **A atualização semanal não lhes mexe, e os usos com `conceito` igual a `onze` ou `resultado` ignoram-se**: não se marcam como usados nem têm substituto.
+A equipa inicial (onze, ou nove no futebol 9) e o resultado estão em `site/conceitos/fixos.js`, com um layout único e genérico. **A atualização semanal não lhes mexe, e os usos com `conceito` igual a `onze` ou `resultado` ignoram-se**: não se marcam como usados nem têm substituto.
 - O resultado é sempre sóbrio e igual na vitória, no empate e na derrota, na imagem e na legenda. Sem frases, piadas ou cores que mudem com o marcador.
-- Nomes de jogadores (onze, suplentes e marcadores) só em seniores. Não há cartaz de convocatória.
+- Nomes de jogadores (equipa, suplentes e marcadores) só em seniores. O plantel está na base de dados (`cartazes.config`), nunca neste repositório, que é público. Não há cartaz de convocatória.
 
 ## Regras gráficas e de texto
 - Verde e branco dominam. Sem verde-lima. Rosa nunca como cor principal. Dourado e vermelho só em apontamentos.

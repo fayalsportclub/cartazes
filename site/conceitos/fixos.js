@@ -14,12 +14,13 @@
   function cabeca(c, p, T, s, y) { simbolo(c, p, 958, y + 74, 168); txt(c, s, 45, y + 112, { f: 'xc', t: 160, max: 820, cor: T.forte }); txt(c, p.comp, 48, y + 168, { f: 'bd', t: 42, max: 800, cor: T.tinta }); }
 
   const X = { 1: [.5], 2: [.33, .67], 3: [.2, .5, .8], 4: [.125, .375, .625, .875], 5: [.1, .3, .5, .7, .9] };
-  const TATICAS = { '4-4-2 losango': [4, 1, [.2, .8], 1, 2], '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '4-2-3-1': [4, 2, 3, 1], '3-5-2': [3, 5, 2], '3-4-3': [3, 4, 3], '5-3-2': [5, 3, 2] };
+  const TATICAS = { '4-4-2 losango': [4, 1, [.2, .8], 1, 2], '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '4-2-3-1': [4, 2, 3, 1], '3-5-2': [3, 5, 2], '3-4-3': [3, 4, 3], '5-3-2': [5, 3, 2], '3-3-2 (futebol 9)': [3, 3, 2], '3-2-3 (futebol 9)': [3, 2, 3], '3-4-1 (futebol 9)': [3, 4, 1], '4-3-1 (futebol 9)': [4, 3, 1] };
+  FSC.quantos = t => 1 + (TATICAS[t] || TATICAS['4-4-2 losango']).reduce((s, q) => s + (Array.isArray(q) ? q.length : q), 0);
   function camisola(c, x, y, s, cor) { c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = cor; c.beginPath(); c.moveTo(-18, -40); c.quadraticCurveTo(0, -24, 18, -40); c.lineTo(54, -22); c.lineTo(42, 8); c.lineTo(28, 2); c.lineTo(28, 42); c.lineTo(-28, 42); c.lineTo(-28, 2); c.lineTo(-42, 8); c.lineTo(-54, -22); c.closePath(); c.lineJoin = 'round'; c.fill(); c.restore(); }
   FSC.fixo({
-    id: 'onze', nome: 'Onze inicial', resumo: 'A equipa que começa o jogo, desenhada no campo.', casa: SEM, fora: SEM, semFoto: true,
+    id: 'onze', nome: 'Equipa inicial', resumo: 'A equipa que começa o jogo, desenhada no campo.', casa: SEM, fora: SEM, semFoto: true,
     desenhar(c, p) {
-      const T = tema(p); c.fillStyle = T.fundo; c.fillRect(0, 0, p.W, p.H); cabeca(c, p, T, 'ONZE INICIAL', p.topo);
+      const T = tema(p); c.fillStyle = T.fundo; c.fillRect(0, 0, p.W, p.H); cabeca(c, p, T, FSC.quantos(p.d.tatica) === 11 ? 'ONZE INICIAL' : 'EQUIPA INICIAL', p.topo);
       const fim = pe(c, p, T), sup = lista(p.d.suplentes), tr = String(p.d.treinador || '').trim(); let y1 = fim - 24;
       const nota = [sup.length && `Suplentes: ${sup.map(x => x.nome).join(', ')}`, tr && `Treinador: ${tr}`].filter(Boolean);
       if (nota.length) { const hs = (sup.length ? 76 : 0) + (tr ? 40 : 0); y1 -= hs + 6; let y = y1 + 44; if (sup.length) { par(c, nota[0], 48, y, { f: 'tx', t: 31, max: 984, linhas: 2, cor: T.tinta, e: 1.18 }); y += 76; } if (tr) txt(c, `Treinador: ${tr}`, 48, y, { f: 'bd', t: 31, max: 984, cor: T.tinta }); }

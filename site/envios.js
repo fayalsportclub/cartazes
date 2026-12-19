@@ -36,7 +36,7 @@
       const n = +d.golos, m = +d.golosAdv, g = FSC.seniores(d) && d.marcadores?.trim();
       return `Resultado final\n\n${bola} ${d.casa ? `Fayal SC ${n}–${m} ${d.adversario}` : `${d.adversario} ${m}–${n} Fayal SC`}${d.nota?.trim() ? `\n${d.nota.trim()}` : ''}${g ? `\nMarcadores do Fayal: ${g}` : ''}\n${prova}\n📅 ${FSC.Cap(t.longa)}\n📍 ${d.campo}${fim}`;
     }
-    return `${a.conceito === 'onze' ? 'O nosso onze inicial.' : a.frase}\n\n${/basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽'} ${d.casa ? `Fayal SC × ${d.adversario}` : `${d.adversario} × Fayal SC`}\n🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}\n📅 ${FSC.Cap(t.longa)}, ${t.hora}\n📍 ${d.campo}\n\n#FayalSportClub #CrerEQuerer`;
+    return `${a.conceito === 'onze' ? (FSC.quantos(d.tatica) === 11 ? 'O nosso onze inicial.' : 'A nossa equipa inicial.') : a.frase}\n\n${/basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽'} ${d.casa ? `Fayal SC × ${d.adversario}` : `${d.adversario} × Fayal SC`}\n🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}\n📅 ${FSC.Cap(t.longa)}, ${t.hora}\n📍 ${d.campo}\n\n#FayalSportClub #CrerEQuerer`;
   }
   let atual = null; const feitos = new Set(), escolhidos = () => [...document.querySelectorAll('[name=env-formato]:checked')].map(x => x.value);
   document.querySelectorAll('[name=env-formato]').forEach(x => x.onchange = () => $('enviar-ok').disabled = !escolhidos().length);
@@ -55,7 +55,7 @@
       for (const formato of l.filter(f => !feitos.has(f))) {
         const c = document.createElement('canvas'); C().pintar(c, { ...a, formato }, 4 / 3);
         const img = await new Promise((r, x) => c.toBlob(v => v ? r(v) : x(new Error('Não foi possível criar a imagem.')), 'image/jpeg', .93)); c.width = c.height = 0;
-        const jogo = a.tipo === 'jogo', tipo = a.conceito === 'onze' ? 'Onze inicial: ' : '', equipas = d.casa ? ['Fayal SC', d.adversario] : [d.adversario, 'Fayal SC'];
+        const jogo = a.tipo === 'jogo', tipo = a.conceito === 'onze' ? 'Equipa inicial: ' : '', equipas = d.casa ? ['Fayal SC', d.adversario] : [d.adversario, 'Fayal SC'];
         const e = await Sessao.ligacao('envio_criar', { tipo: a.tipo, conceito: a.conceito, formato, data: d.data, referencia: d.referencia || '', legenda: $('legenda').value.slice(0, 2200),
           titulo: !jogo ? `Aniversário de ${d.nome}` : a.conceito === 'resultado' ? `Resultado: ${equipas[0]} ${+(d.casa ? d.golos : d.golosAdv)}–${+(d.casa ? d.golosAdv : d.golos)} ${equipas[1]}` : tipo + equipas.join(' × '),
           dados: jogo ? { escalao: d.escalao, prova: d.competicao, adversario: d.adversario, hora: d.hora, campo: d.campo, emCasa: d.casa } : {} });

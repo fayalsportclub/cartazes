@@ -14,13 +14,13 @@
   /* No aparelho fica só o rascunho do último jogo. Tudo o resto está na base de dados do clube. */
   const guarda = {
     ler() { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; } },
-    gravar() { try { localStorage.setItem(CHAVE, JSON.stringify({ dados: E.jogo, planteis: E.planteis })); } catch { /* sem armazenamento, a app funciona na mesma */ } }
+    gravar() { try { localStorage.setItem(CHAVE, JSON.stringify({ dados: E.jogo })); } catch { /* sem armazenamento, a app funciona na mesma */ } }
   };
   const lido = guarda.ler();
   const E = {
     modo: 'jogo', layout: null, aniv: { nome: '', papel: '', data: iso(new Date()), casa: true },
     jogo: { escalao: lido.dados?.equipa === 'f' ? ESCALOES[1] : ESCALOES[0], casa: true, adversario: '', competicao: 'Campeonato AFH', data: proximoDomingo(), hora: '15:00', campo: CASA, ...lido.dados },
-    planteis: lido.planteis || {}, banco: {}, orientacoes: '', eu: null,
+    planteis: {}, banco: {}, orientacoes: '', eu: null,
     fotos: {}, get dados() { return this.modo === 'aniv' ? this.aniv : this.jogo; }, get foto() { return this.fotos[this.modo] || null; }, set foto(v) { this.fotos[this.modo] = v; },
     simbolo: null, formato: 'post', propostas: [], sel: 0
   };
@@ -124,13 +124,14 @@
   const garantirEscalao = v => { if (v && ![...$('escalao').options].some(o => o.value === v)) $('escalao').append(new Option(v, v)); };
   const EXTRA = ['golos', 'golosAdv', 'marcadores', 'nota', 'onze', 'suplentes', 'treinador', 'tatica'];
   const futebol = () => !/basquet|v[oó]lei/i.test(E.jogo.escalao), permite = m => m !== 'onze' || (FSC.seniores(E.jogo) && futebol());
+  const quantos = () => FSC.quantos(E.jogo.tatica), sistemaBase = () => /feminin/.test(E.jogo.escalao) ? '3-3-2 (futebol 9)' : FSC.TATICAS[0]; // no Score, as seniores femininas jogam futebol 9
   function mostrarMomento() {
     const m = E.momento, s = FSC.seniores(E.jogo);
     document.querySelectorAll('[data-momento]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.momento === m); b.disabled = !permite(b.dataset.momento); });
     $('so-seniores').hidden = s; for (const k of ['resultado', 'onze']) $('f-' + k).hidden = k !== m;
     $('z-marcadores').hidden = !s; $('zona-foto').hidden = !aniv() && !!con(m)?.semFoto; $('erro-momento').hidden = true;
     $('r-adv').textContent = E.jogo.adversario || 'Adversário'; $('par-golos').append(...(E.jogo.casa ? [$('g-nos'), $('g-adv')] : [$('g-adv'), $('g-nos')]));
-    if (m === 'onze') { $('plantel').value = E.planteis[E.jogo.escalao] || ''; $('z-plantel').open = !$('plantel').value; fichas(); }
+    if (m === 'onze') { $('plantel').value = E.planteis[E.jogo.escalao] || ''; $('z-plantel').open = admin() && !$('plantel').value; $('sem-plantel').hidden = admin() || !!$('plantel').value; fichas(); }
   }
   function momento(m) {
     if (m === E.momento || !permite(m)) return;
@@ -140,27 +141,30 @@
     E.momento = m; mostrarDados(); guarda.gravar(); propor();
   }
   document.querySelectorAll('[data-momento]').forEach(b => b.onclick = () => momento(b.dataset.momento));
-  $('tatica').append(...FSC.TATICAS.map(x => new Option(x, x))); E.jogo.tatica ||= FSC.TATICAS[0];
+  $('tatica').append(...FSC.TATICAS.map(x => new Option(x, x))); E.jogo.tatica ||= sistemaBase();
   for (const k of EXTRA) $(k).addEventListener('input', e => {
     if (k === 'golos' || k === 'golosAdv') e.target.value = e.target.value.replace(/\D/g, '');
     E.jogo[k] = e.target.value; $('erro-momento').hidden = true; if (k === 'onze' || k === 'suplentes' || k === 'tatica') fichas(); guarda.gravar(); desenhar();
   });
-  /* O plantel como botões: os primeiros 11 toques fazem o onze, pela ordem do sistema; os seguintes são suplentes. Tocar outra vez tira. */
+  /* O plantel como botões: os primeiros toques fazem a equipa inicial, pela ordem do sistema; os seguintes são suplentes. Tocar outra vez tira. */
   const linhas = s => String(s || '').split(/\n/).map(x => x.trim()).filter(Boolean);
   function porEquipa(o, s) { E.jogo.onze = $('onze').value = o.join('\n'); E.jogo.suplentes = $('suplentes').value = s.join('\n'); $('erro-momento').hidden = true; fichas(); guarda.gravar(); desenhar(); }
   function fichas() {
-    const l = linhas(E.planteis[E.jogo.escalao]), o = linhas(E.jogo.onze), s = linhas(E.jogo.suplentes), d = +(E.jogo.tatica || '4')[0]; $('z-escolher').hidden = !l.length; $('recomecar').hidden = !o.length && !s.length;
-    $('vez').textContent = o.length >= 11 ? `Onze completo. Toca nos suplentes${s.length ? ` (${s.length})` : ', se os quiseres mostrar'}.` : !o.length ? 'Toca no guarda-redes.' : o.length <= d ? `Toca no ${o.length}.º de ${d} defesas, da esquerda para a direita.` : `Faltam ${11 - o.length}. Médios e depois avançados, da esquerda para a direita.`;
+    const l = linhas(E.planteis[E.jogo.escalao]), o = linhas(E.jogo.onze), s = linhas(E.jogo.suplentes), d = +(E.jogo.tatica || '4')[0], N = quantos(); $('z-escolher').hidden = !l.length; $('recomecar').hidden = !o.length && !s.length;
+    $('vez').textContent = o.length >= N ? `Equipa completa. Toca nos suplentes${s.length ? ` (${s.length})` : ', se os quiseres mostrar'}.` : !o.length ? 'Toca no guarda-redes.' : o.length <= d ? `Toca no ${o.length}.º de ${d} defesas, da esquerda para a direita.` : `${N - o.length === 1 ? 'Falta 1' : `Faltam ${N - o.length}`}. Médios e depois avançados, da esquerda para a direita.`;
     $('escolher').replaceChildren(...l.map(x => {
       const b = document.createElement('button'), no = o.includes(x), su = s.includes(x); b.type = 'button'; b.textContent = x + (su ? ', sup.' : ''); b.setAttribute('aria-pressed', no || su); b.classList.toggle('sup', su);
       b.onclick = () => {
         const k = [...$('escolher').children].indexOf(b);
-        porEquipa(no ? o.filter(y => y !== x) : !su && o.length < 11 ? [...o, x] : o, su ? s.filter(y => y !== x) : !no && o.length >= 11 ? [...s, x] : s); $('escolher').children[k]?.focus({ preventScroll: true });
+        porEquipa(no ? o.filter(y => y !== x) : !su && o.length < N ? [...o, x] : o, su ? s.filter(y => y !== x) : !no && o.length >= N ? [...s, x] : s); $('escolher').children[k]?.focus({ preventScroll: true });
       }; return b;
     }));
   }
   $('recomecar').onclick = () => porEquipa([], []);
-  $('plantel').oninput = e => { E.planteis[E.jogo.escalao] = e.target.value; fichas(); guarda.gravar(); };
+  let tp = 0, porGravar = null;
+  const gravarPl = async () => { clearTimeout(tp); const p = porGravar; if (!p) return; porGravar = null; if (await enviar('plantel', p)) avisar('Plantel guardado.'); else porGravar ||= p; };
+  $('plantel').oninput = e => { E.planteis[E.jogo.escalao] = e.target.value; porGravar = { escalao: E.jogo.escalao, valor: e.target.value }; fichas(); clearTimeout(tp); tp = setTimeout(gravarPl, 1500); };
+  $('plantel').onblur = gravarPl;
   function mostrarDados() {
     garantirEscalao(E.jogo.escalao);
     for (const k of ['adversario', 'competicao', 'data', 'hora', 'campo', ...EXTRA]) $(k).value = E.jogo[k] || '';
@@ -179,7 +183,7 @@
     if (k === 'adversario') { for (const g of ['golos', 'golosAdv', 'marcadores', 'nota']) $(g).value = E.jogo[g] = ''; $('r-adv').textContent = E.jogo.adversario || 'Adversário'; $('adversario').removeAttribute('aria-invalid'); $('erro-adv').hidden = true; if (!E.dados.casa && livre) { E.dados.campo = campoAuto(); $('campo').value = E.dados.campo; } }
     mudou(pico);
   });
-  $('escalao').onchange = e => { E.dados.escalao = e.target.value; E.jogo.onze = E.jogo.suplentes = E.jogo.marcadores = E.jogo.treinador = ''; for (const k of EXTRA) $(k).value = E.jogo[k] || ''; if (!permite(E.momento)) { E.momento = 'anuncio'; mostrarMomento(); mostrarPico(); guarda.gravar(); propor(); return; } mostrarMomento(); guarda.gravar(); E.propostas.every(p => serve(con(p.id))) ? desenhar() : propor(); };
+  $('escalao').onchange = e => { gravarPl(); E.dados.escalao = e.target.value; E.jogo.tatica = sistemaBase(); E.jogo.onze = E.jogo.suplentes = E.jogo.marcadores = E.jogo.treinador = ''; for (const k of EXTRA) $(k).value = E.jogo[k] || ''; if (!permite(E.momento)) { E.momento = 'anuncio'; mostrarMomento(); mostrarPico(); guarda.gravar(); propor(); return; } mostrarMomento(); guarda.gravar(); E.propostas.every(p => serve(con(p.id))) ? desenhar() : propor(); };
   document.querySelectorAll('[data-casa]').forEach(b => b.onclick = () => {
     const c = b.dataset.casa === '1'; if (c === E.dados.casa) return;
     const pico = noPico(E.jogo); delete E.jogo.pico; E.dados.casa = c; E.dados.campo = campoAuto(); mostrarDados(); mudou(pico);
@@ -282,7 +286,7 @@
     if (aniv() && !E.aniv.nome.trim()) { $('nome').setAttribute('aria-invalid', 'true'); $('erro-nome').hidden = false; $('nome').focus(); return true; }
     if (!aniv() && !E.dados.adversario.trim()) { $('adversario').setAttribute('aria-invalid', 'true'); $('erro-adv').hidden = false; $('adversario').focus(); return true; }
     const erro = !fixo() ? '' : E.momento === 'resultado' ? (haDias(E.jogo.data) < 0 ? 'A data deste jogo ainda não chegou. Confirma-a antes de publicares o resultado.' : !/^\d+$/.test(E.jogo.golos || '') || !/^\d+$/.test(E.jogo.golosAdv || '') ? 'Preenche o resultado das duas equipas.' : '')
-      : (n => n === 11 ? '' : `O onze tem ${n} ${n === 1 ? 'nome' : 'nomes'}. São precisos 11.`)(FSC.lista(E.jogo.onze).length);
+      : (n => n === quantos() ? '' : `A equipa tem ${n} ${n === 1 ? 'nome' : 'nomes'}. São precisos ${quantos()}.`)(FSC.lista(E.jogo.onze).length);
     if (erro) { $('erro-momento').textContent = erro; $('erro-momento').hidden = false; $('erro-momento').scrollIntoView({ block: 'center' }); return true; }
     return false;
   };
@@ -417,7 +421,7 @@
     jogo(d) { E.momento = 'anuncio'; jogado = null; E.jogo = { ...E.jogo, ...LIMPAR, campo: '', pico: undefined, ...d }; if (E.jogo.adversario && haDias(E.jogo.data) > 0) E.momento = 'resultado'; if (!E.jogo.campo) E.jogo.campo = E.jogo.casa ? CASA : CLUBES[E.jogo.adversario] || ''; ver('criar'); mostrarDados(); guarda.gravar(); E.propostas = []; propor(); },
     aniversario(d) { Object.assign(E.aniv, d); for (const [i, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(i).value = E.aniv[k]; if (E.fotos.aniv) $('tirar').click(); $('erro-nome').hidden = true; desenhar(); },
     async arrancar(e) {
-      E.eu = e.eu; E.banco = {}; E.orientacoes = e.config.orientacoes || ''; E.layout = e.config.layout_aniversario || null; $('orientacoes').value = E.orientacoes;
+      E.eu = e.eu; E.banco = {}; E.orientacoes = e.config.orientacoes || ''; E.layout = e.config.layout_aniversario || null; E.planteis = {}; for (const [k, v] of Object.entries(e.config)) if (k.startsWith('plantel:')) E.planteis[k.slice(8)] = v; $('orientacoes').value = E.orientacoes;
       for (const x of e.apagados) ficha(x.conceito).apagado = { motivo: x.motivo }; for (const a of e.aprovados || []) ficha(a).aprovado = true; for (const g of e.gostos) ficha(g).gosto = true; for (const u of e.usos) (ficha(u.conceito).usos ||= []).push(u.jogo);
       contarNovos(); await pronto; E.propostas = []; ver('criar');
     }

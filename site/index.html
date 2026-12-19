@@ -102,9 +102,9 @@
     </div>
     <div id="ficha-jogo" class="grupo">
     <div class="seg momentos" role="group" aria-label="Tipo de cartaz">
-      <button type="button" data-momento="anuncio">Anúncio</button><button type="button" data-momento="onze">Onze inicial</button><button type="button" data-momento="resultado">Resultado</button>
+      <button type="button" data-momento="anuncio">Anúncio</button><button type="button" data-momento="onze">Equipa inicial</button><button type="button" data-momento="resultado">Resultado</button>
     </div>
-    <p id="so-seniores" class="dica">O onze inicial é só para seniores.</p>
+    <p id="so-seniores" class="dica">A equipa inicial é só para seniores.</p>
     <h2>O jogo</h2>
     <label for="escalao">Escalão</label>
     <select id="escalao"></select>
@@ -138,10 +138,11 @@
       <h2>A equipa</h2>
       <label for="tatica">Sistema</label><select id="tatica"></select>
       <div id="z-escolher" hidden><p class="dica" id="vez" role="status"></p><div id="escolher" class="fichas"></div><button type="button" id="recomecar" class="leve">Recomeçar</button></div>
-      <details id="z-plantel"><summary>Plantel</summary><label for="plantel">Todos os jogadores, um por linha, com ou sem número</label>
-      <textarea id="plantel" rows="10" maxlength="2500" placeholder="1 Nome Apelido&#10;2 Nome Apelido"></textarea><p class="dica">Escreve-o uma vez. Fica guardado neste aparelho, para a equipa escolhida.</p></details>
+      <p id="sem-plantel" class="dica" hidden>Ainda não há plantel. Pede a um administrador que o escreva, ou usa Corrigir à mão.</p>
+      <details id="z-plantel" class="so-admin"><summary>Plantel</summary><label for="plantel">Todos os jogadores, um por linha, com ou sem número</label>
+      <textarea id="plantel" rows="10" maxlength="2500" placeholder="1 Nome Apelido&#10;2 Nome Apelido"></textarea><p class="dica">Fica guardado na app, para todos os utilizadores e aparelhos.</p></details>
       <details id="z-mao"><summary>Corrigir à mão</summary>
-      <label for="onze">Onze, um por linha e pela mesma ordem</label>
+      <label for="onze">Equipa inicial, um por linha e pela mesma ordem</label>
       <textarea id="onze" rows="11" maxlength="900" placeholder="1 Guarda-redes&#10;2 Defesa"></textarea>
       <label for="suplentes">Suplentes, um por linha</label>
       <textarea id="suplentes" rows="5" maxlength="900"></textarea></details>
