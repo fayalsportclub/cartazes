@@ -11,8 +11,14 @@ Um ficheiro em `site/conceitos/<id>.js`, carregado em `site/index.html` **antes*
 | `substitui: '<id>'` | Quando aprovado, tira do banco esse conceito, se já tiver sido usado |
 | `soPico: true` | Só é proposto em jogos no Pico |
 | `soSeniores: true` | Só é proposto para seniores |
+| `linha: 'foto'` | Linha fotográfica: há sempre um destes nas três propostas, e nunca é substituído |
 
 Os ficheiros antigos **não se apagam**: há cartazes enviados que dependem deles.
+
+## Linha fotográfica
+Pedida pelo Sandro a 19/12/2026, com cartazes de grandes clubes como referência: a foto manda, letra gigante, pouco texto, muito ar. Estão em `site/conceitos/fotograficos.js` (Título vertical, Foto inteira, Letra gigante, Selo dos correios). São permanentes: **não se criam substitutos para eles, mesmo que já usados**. Dos conceitos novos de cada semana, pelo menos um deve seguir esta linha, com `linha: 'foto'` e `proposta`. Servem de referência de estilo, nunca para copiar o cartaz de outro clube.
+
+Quando a app tira o fundo, `p.foto` traz também `original` (a fotografia inteira) e `corte` (`[x, y, largura, altura]` da pessoa na original): dá para pôr a pessoa à frente das letras com o cenário atrás. Na ferramenta de revisão é a foto `o`.
 
 ## Cartazes fixos: não são conceitos
 A equipa inicial (onze, ou nove no futebol 9) e o resultado estão em `site/conceitos/fixos.js`, com um layout único e genérico. **A atualização semanal não lhes mexe, e os usos com `conceito` igual a `onze`, `resultado`, `agenda`, `resultados`, `novos` ou `novosres` ignoram-se** (os quatro últimos são os do fim de semana, em `site/conceitos/semana.js`): não se marcam como usados nem têm substituto.
@@ -35,7 +41,7 @@ Descarregar ou enviar um cartaz de jogo marca o conceito como usado, a partir de
 
 ## Todas as semanas
 1. Ler `cartazes.usos` (só `tipo = 'jogo'` e desde 2026-12-25), `apagados` (com motivo), `gostos`, `aprovados` e `config.orientacoes`.
-2. Criar um substituto para cada conceito usado que ainda não o tenha. Um conceito do Pico substitui-se por outro do Pico. No mínimo 3 conceitos novos por semana e no máximo 6: cerca de dois terços na linha do que agrada e um terço arriscado.
+2. Criar um substituto para cada conceito usado que ainda não o tenha (exceto os de `linha: 'foto'`). Um conceito do Pico substitui-se por outro do Pico. No mínimo 3 conceitos novos por semana e no máximo 6: cerca de dois terços na linha do que agrada e um terço arriscado.
 3. Não criar mais se já houver 6 por aprovar.
 4. Manter pelo menos 12 conceitos ativos que sirvam a qualquer escalão, sem contar com os do Pico.
 5. Rever com `ferramentas/ver-conceitos.py` (post e story, `0f,1r,0n,1f`, nomes longos, com e sem patrocinadores) e só depois publicar.

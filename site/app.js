@@ -36,7 +36,8 @@
   /* Conceitos da atualização semanal trazem proposta: 'AAAA-MM-DD' e só contam depois de aprovados.
      Com substitui: 'id', tiram esse conceito do banco se ele já tiver sido usado. */
   const aprovado = k => !ficha(k.id).apagado && (!k.proposta || ficha(k.id).aprovado);
-  const substituido = k => !!ficha(k.id).usos?.length && FSC.conceitos.some(n => n.substitui === k.id && aprovado(n));
+  /* Os da linha fotográfica (linha: 'foto') ficam sempre no banco: o que muda é a foto. Há sempre um nas três propostas. */
+  const substituido = k => k.linha !== 'foto' && !!ficha(k.id).usos?.length && FSC.conceitos.some(n => n.substitui === k.id && aprovado(n));
   const vivos = () => FSC.conceitos.filter(k => aprovado(k) && !substituido(k));
   const porAprovar = () => FSC.conceitos.filter(k => k.proposta && !ficha(k.id).aprovado && !ficha(k.id).apagado);
   const noPico = d => {
@@ -60,8 +61,8 @@
     const peso = k => (ficha(k.id).usos?.length ? 4 + ficha(k.id).usos.length : 0) + (antes.has(k.id) ? 2 : 0) - (ficha(k.id).gosto ? .3 : 0) + Math.random();
     const ord = vivos().filter(serve).map(k => [peso(k), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     // no Pico, primeiro duas propostas da ilha; depois vai alternando, para não repetir
-    const ilha = ord.filter(k => k.soPico).slice(0, [...antes].some(i => con(i)?.soPico) ? 1 : 2);
-    E.propostas = [...ilha, ...ord.filter(k => !k.soPico), ...ord.filter(k => k.soPico && !ilha.includes(k))].slice(0, 3)
+    const ilha = ord.filter(k => k.soPico).slice(0, [...antes].some(i => con(i)?.soPico) ? 1 : 2), sempre = ord.filter(k => k.linha === 'foto').slice(0, 1), outros = ord.filter(k => !sempre.includes(k));
+    E.propostas = [...sempre, ...ilha, ...outros.filter(k => !k.soPico), ...outros.filter(k => k.soPico && !ilha.includes(k))].slice(0, 3)
       .map(k => ({ id: k.id, v: Math.random() < .5 ? 0 : 1, n: Math.floor(Math.random() * 3), texto: null }));
     E.sel = 0; $('aviso').textContent = ''; montar();
   }
