@@ -1,0 +1,23 @@
+name: Aniversários
+# De manhã e ao fim da tarde: faz os cartazes de hoje e de amanhã que faltem e avisa dos de hoje por validar.
+on:
+  schedule:
+    - cron: '47 8 * * *'
+    - cron: '13 18 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: aniversarios
+jobs:
+  cartazes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet playwright==1.55.0
+      - run: python3 ferramentas/robo.py
+        env:
+          GMAIL_CONTA: fayalsportclub@gmail.com
+          GMAIL_SENHA_APP: ${{ secrets.GMAIL_SENHA_APP }}

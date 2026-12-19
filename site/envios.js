@@ -93,15 +93,17 @@
   // ---------- próximos aniversários ----------
   async function proximos() {
     const r = await Sessao.ligacao('aniversarios').catch(() => null), l = r?.lista || []; $('proximos').hidden = !l.length; const hoje = new Date(), h = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
-    $('lista-proximos').replaceChildren(...l.map(p => { const t = FSC.data(p.data), b = el('button', { type: 'button' }, el('strong', { textContent: p.nome }), el('span', { textContent: `${p.data === h ? 'Hoje' : `${t.num} ${t.mes.slice(0, 3)}`}${p.papel ? ', ' + p.papel : ''}${p.foto ? ', com foto' : ''}` })); b.onclick = () => { C().aniversario({ nome: p.nome, papel: p.papel, data: p.data, referencia: p.referencia }); if (p.foto) C().fotoDe(p.referencia, async () => (await Sessao.ligacao('aniversario_foto', { referencia: p.referencia })).url); }; return el('li', {}, b); }));
+    $('lista-proximos').replaceChildren(...l.map(p => { const t = FSC.data(p.data), b = el('button', { type: 'button' }, el('strong', { textContent: p.nome }), el('span', { textContent: `${p.data === h ? 'Hoje' : `${t.num} ${t.mes.slice(0, 3)}`}${p.papel ? ', ' + p.papel : ''}${p.foto ? ', com foto' : ''}` })); b.onclick = () => { C().aniversario({ nome: p.nome, papel: p.papel, idade: p.idade || '', data: p.data, referencia: p.referencia }); if (p.foto) C().fotoDe(p.referencia, async () => (await Sessao.ligacao('aniversario_foto', { referencia: p.referencia })).url); }; return el('li', {}, b); }));
   }
 
   // ---------- chave ----------
   async function ligacao() {
+    Sessao.ligacao('alertas').then(r => { $('alertas').value = r.valor; }).catch(() => {});
     const r = await tentar('ligacao'); if (!r) return; const q = s => new Date(s).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     $('lig-estado').textContent = !r.chave ? 'Ainda não há chave. A FSC Digital não consegue ligar-se.' : r.chave.ultimo_uso ? `Ligada. Último pedido da FSC Digital: ${q(r.chave.ultimo_uso)}.` : `Chave criada a ${q(r.chave.criada_em)}. A FSC Digital ainda não fez nenhum pedido.`;
     $('lig-aniv').textContent = r.aniversarios ? `${r.aniversarios} ${r.aniversarios === 1 ? 'aniversário recebido, atualizado' : 'aniversários recebidos, atualizados'} a ${q(r.aniversarios_em)}.` : 'Ainda não chegaram aniversários.'; $('criar-chave').textContent = r.chave ? 'Trocar a chave' : 'Criar chave'; $('criar-chave').dataset.ha = r.chave ? '1' : '';
   }
+  $('alertas').onchange = async e => { const r = await tentar('alertas', { valor: e.target.value }); if (r) { e.target.value = r.valor; avisar(r.valor ? 'Emails de alerta guardados.' : 'Alertas por email desligados.'); } };
   let certeza = 0;
   $('criar-chave').onclick = async e => {
     const b = e.target; if (b.dataset.ha && !certeza) { b.textContent = 'Trocar mesmo? A atual deixa de funcionar'; certeza = setTimeout(() => { certeza = 0; ligacao(); }, 6000); return; }

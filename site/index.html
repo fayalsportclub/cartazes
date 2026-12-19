@@ -98,7 +98,9 @@
       <input id="papel" list="papeis" autocomplete="off" maxlength="40" placeholder="Ex.: Juvenis, Treinador, Sócio">
       <label for="dia">Dia do aniversário</label>
       <input id="dia" type="date">
-      <p class="dica">O cartaz mostra o dia e o mês, nunca a idade.</p>
+      <label for="idade">Idade que faz</label>
+      <input id="idade" type="number" inputmode="numeric" min="1" max="110" placeholder="Opcional">
+      <p class="dica">Sem idade, o cartaz mostra só o dia e o mês.</p>
     </div>
     <div id="ficha-jogo" class="grupo">
     <div class="seg ambito" role="group" aria-label="Quantos jogos">
@@ -264,6 +266,8 @@
   </div>
   <section id="zona-ligacao"><h2>Ligação à FSC Digital</h2>
     <p id="lig-estado"></p><p id="lig-aniv" class="dica"></p>
+    <label for="alertas">Alerta por email: cartazes de aniversário por validar no próprio dia</label>
+    <input id="alertas" type="text" inputmode="email" autocomplete="off" maxlength="300" placeholder="Emails separados por vírgulas">
     <button type="button" id="criar-chave" class="leve">Criar chave</button>
     <div id="caixa-chave" hidden><label for="chave">Chave para a FSC Digital</label>
       <div class="linha"><input id="chave" readonly autocomplete="off"><button type="button" id="copiar-chave" class="leve">Copiar</button></div>

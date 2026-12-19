@@ -18,7 +18,7 @@
   };
   const lido = guarda.ler();
   const E = {
-    modo: 'jogo', layout: null, aniv: { nome: '', papel: '', data: iso(new Date()), casa: true },
+    modo: 'jogo', layout: null, aniv: { nome: '', papel: '', idade: '', data: iso(new Date()), casa: true },
     jogo: { escalao: lido.dados?.equipa === 'f' ? ESCALOES[1] : ESCALOES[0], casa: true, adversario: '', competicao: 'Campeonato AFH', data: proximoDomingo(), hora: '15:00', campo: CASA, ...lido.dados },
     planteis: {}, banco: {}, orientacoes: '', eu: null,
     fotos: {}, get dados() { return this.modo === 'aniv' ? this.aniv : Agenda.e(this.momento) ? Agenda.dados() : this.jogo; }, get foto() { return this.fotos[this.modo] || null; }, set foto(v) { this.fotos[this.modo] = v; },
@@ -212,7 +212,7 @@
   });
   $('no-pico').onchange = e => { const pico = noPico(E.jogo); E.jogo.pico = e.target.checked; mudou(pico); };
   $('ficha').onsubmit = e => e.preventDefault();
-  for (const [id, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(id).addEventListener('input', e => {
+  for (const [id, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data'], ['idade', 'idade']]) $(id).addEventListener('input', e => {
     if (k === 'data' && !e.target.value) return; E.aniv[k] = e.target.value.trimStart(); if (k === 'nome') E.aniv.referencia = ''; $('nome').removeAttribute('aria-invalid'); $('erro-nome').hidden = true; desenhar();
   });
   $('dia').value = E.aniv.data;
@@ -452,7 +452,7 @@
       try { const r = await fetch(await abrirFoto()); if (!r.ok) throw new Error(); const b = await r.blob(); if (ainda()) await carregar(b); }
       catch { if (ainda()) $('nota-foto').textContent = 'A foto da FSC Digital não abriu. Carrega uma à mão.'; }
     },
-    aniversario(d) { Object.assign(E.aniv, d); for (const [i, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(i).value = E.aniv[k]; if (E.fotos.aniv) $('tirar').click(); $('nota-foto').textContent = ''; $('erro-nome').hidden = true; desenhar(); },
+    aniversario(d) { Object.assign(E.aniv, d); for (const [i, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data'], ['idade', 'idade']]) $(i).value = E.aniv[k] ?? ''; if (E.fotos.aniv) $('tirar').click(); $('nota-foto').textContent = ''; $('erro-nome').hidden = true; desenhar(); },
     async arrancar(e) {
       Agenda.entrar(e.config.agenda);
       E.eu = e.eu; E.banco = {}; E.orientacoes = e.config.orientacoes || ''; E.layout = e.config.layout_aniversario || null; E.planteis = {}; for (const [k, v] of Object.entries(e.config)) if (k.startsWith('plantel:')) E.planteis[k.slice(8)] = v; $('orientacoes').value = E.orientacoes;

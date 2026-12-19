@@ -1,4 +1,4 @@
-/* Layouts de aniversário. Um fica escolhido para a época e só muda de ano para ano. Nunca mostram a idade. */
+/* Layouts de aniversário. Um fica escolhido para a época e só muda de ano para ano. Só «O dia» mostra a idade, quando vem preenchida (decisão do Sandro, 19/12/2026). */
 {
   const MSG = ['Um abraço da família verde e branca!', 'Hoje a bancada canta para ti.', 'Que o teu dia seja jogado em casa.'];
   const partir = s => { const w = s.trim().split(/\s+/); return w.length < 2 ? [s] : [w.slice(0, -1).join(' '), w[w.length - 1]]; };
@@ -6,14 +6,14 @@
   FSC.aniversario({
     id: 'dia', nome: 'O dia', resumo: 'O número do dia em gigante, com a pessoa à frente.', casa: MSG, fora: MSG,
     desenhar(c, p) {
-      const { COR, txt, par, caixa, sombra, semSombra, foto, simbolo } = FSC, y0 = p.topo, y1 = p.base;
+      const { COR, txt, par, caixa, sombra, semSombra, foto, simbolo } = FSC, y0 = p.topo, y1 = p.base, anos = +p.d.idade || 0, sobe = anos ? 106 : 0;
       c.fillStyle = COR.verde; c.fillRect(0, 0, p.W, p.H);
       txt(c, 'PARABÉNS', 48, y0 + 112, { f: 'xp', t: 150, encher: 790 });
       simbolo(c, p, 956, y0 + 66, 170);
       const n = txt(c, p.t.num, 0, 0, { f: 'xc', t: p.story ? 1180 : 1010, max: 1000, medir: 1 });
       const alto = n.t * .70, ny = y0 + 176 + alto;
       if (p.foto && p.foto.recorte) txt(c, p.t.num, 540, ny, { f: 'xc', t: n.t, a: 'center', cor: COR.fundo });
-      const pe = y1 - 250;
+      const pe = y1 - 250 - sobe;
       if (p.foto && p.foto.recorte) { c.save(); sombra(c, 50, 10, .45); foto(c, p, 60, y0 + 250, 960, pe + 90 - y0 - 250, { aperto: 1.35, solto: 1 }); c.restore(); }
       else {
         const x = 250, w = 782, y = y0 + 200, h = pe + 10 - y;
@@ -23,8 +23,9 @@
       const g = c.createLinearGradient(0, pe - 260, 0, pe + 10); g.addColorStop(0, 'rgba(0,121,79,0)'); g.addColorStop(1, 'rgba(0,121,79,1)');
       c.fillStyle = g; c.fillRect(0, pe - 260, p.W, 271); c.fillStyle = COR.verde; c.fillRect(0, pe + 9, p.W, p.H);
       sombra(c, 26, 4, .4); const q = txt(c, p.nome, 540, 0, { f: 'xc', t: 230, max: 984, medir: 1 });
-      txt(c, p.nome, 540, y1 - 122, { f: 'xc', t: q.t, a: 'center' }); semSombra(c);
-      txt(c, `${p.papel ? p.papel + ', ' : ''}${p.t.num} de ${p.t.mes}`, 540, y1 - 58, { f: 'bd', t: 44, a: 'center', max: 960, cor: COR.ouro });
+      txt(c, p.nome, 540, y1 - 122 - sobe, { f: 'xc', t: q.t, a: 'center' }); semSombra(c);
+      txt(c, `${p.papel ? p.papel + ', ' : ''}${p.t.num} de ${p.t.mes}`, 540, y1 - 58, { f: 'bd', t: anos ? 40 : 44, a: 'center', max: 960, cor: anos ? COR.branco : COR.ouro });
+      if (anos) txt(c, anos === 1 ? '1 ANO' : `${anos} ANOS`, 540, y1 - 112, { f: 'xc', t: 78, a: 'center', cor: COR.ouro });
       txt(c, p.frase, 540, y1, { f: 'tx', t: 40, a: 'center', max: 960 });
     }
   });

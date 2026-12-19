@@ -113,7 +113,7 @@ Enviar a lista completa **uma vez por dia**. Até 1000 pessoas por pedido.
 
 ```json
 [
-  { "jogadorId": "abc123", "nome": "Maria Silveira", "escalao": "Juvenis", "dia": 14, "mes": 5, "autorizaFoto": true },
+  { "jogadorId": "abc123", "nome": "Maria Silveira", "escalao": "Juvenis", "dia": 14, "mes": 5, "idade": 16, "autorizaFoto": true },
   { "jogadorId": "def456", "ativo": false }
 ]
 ```
@@ -124,6 +124,7 @@ Enviar a lista completa **uma vez por dia**. Até 1000 pessoas por pedido.
 | `nome` | sim | primeiro e último nome, como deve aparecer no cartaz |
 | `escalao` | recomendado | escalão ou função (`Treinador`, `Diretora`…) |
 | `dia`, `mes` | sim | números |
+| `idade` | recomendado | a idade que **completa** no próximo aniversário (número). Sai no cartaz. Sem ela, o cartaz mostra só o dia |
 | `autorizaFoto` | não | `true` só se houver autorização para publicar a fotografia nas redes sociais do clube (nos menores, dada pelo encarregado de educação). Sem este campo, vale `false` |
 | `ativo` | não | `false` retira a pessoa e apaga a foto |
 
@@ -161,12 +162,18 @@ curl -X PUT "$BASE/aniversarios/abc123/foto" -H "x-api-key: $CHAVE" -H "Content-
 
 1. `POST /aniversarios` com a lista completa.
 2. Para cada código em `enviarFoto`, `PUT /aniversarios/{jogadorId}/foto`.
+3. No próprio dia, ir buscar os cartazes com `GET /cartazes` (peça 2), publicar e confirmar com `POST /cartazes/{id}/publicado`.
 
-Mais nada. Na app Cartazes, quem faz o cartaz toca no nome da pessoa e a foto já lá está. O cartaz só segue depois de alguém o ver e aprovar.
+O resto é nosso: na véspera, a app Cartazes faz sozinha o cartaz nos dois formatos e um administrador valida-o.
+
+- Um cartaz de aniversário **só aparece em `GET /cartazes` no próprio dia** (hora dos Açores) e só se tiver sido validado. Tudo o que lá estiver pode ser publicado logo.
+- Pode ser validado durante o dia: consultar várias vezes, por exemplo de 30 em 30 minutos. Convém enviar a lista e as fotos até às 17h00 da véspera.
+- Passado o dia sem validação, o cartaz sai da lista.
+- **Antes de ligar esta peça, desligar a publicação automática de aniversários da FSC Digital** no Facebook e no Instagram. Com as duas ligadas, saem publicações repetidas.
 
 ### Dados pessoais
 
 - A maioria são menores. **Não enviar** data ou ano de nascimento, contactos nem documentos.
 - Enviar só pessoas com autorização para publicar o nome. A fotografia precisa também de `autorizaFoto`.
 - As fotos ficam numa pasta privada, só os utilizadores da app as abrem, e são apagadas quando passam 3 dias do aniversário, na primeira utilização ou envio seguinte.
-- Se a autorização for retirada, basta enviar a pessoa sem `autorizaFoto` (ou com `false`): a foto é apagada logo.
+- Se a autorização for retirada, basta enviar a pessoa sem `autorizaFoto` (ou com `false`): a foto é apagada logo e os cartazes por publicar são retirados.
