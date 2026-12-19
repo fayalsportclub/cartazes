@@ -446,7 +446,13 @@
       enviar('uso', { conceito: a.conceito, tipo: a.tipo, data: a.dados.data, descricao: a.tipo === 'jogo' ? a.dados.adversario : '', formato: a.formato });
     },
     jogo(d) { E.momento = 'anuncio'; jogado = null; E.jogo = { ...E.jogo, ...LIMPAR, campo: '', pico: undefined, ...d }; if (E.jogo.adversario && haDias(E.jogo.data) > 0) E.momento = 'resultado'; if (!E.jogo.campo) E.jogo.campo = E.jogo.casa ? CASA : CLUBES[E.jogo.adversario] || ''; ver('criar'); mostrarDados(); guarda.gravar(); E.propostas = []; propor(); },
-    aniversario(d) { Object.assign(E.aniv, d); for (const [i, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(i).value = E.aniv[k]; if (E.fotos.aniv) $('tirar').click(); $('erro-nome').hidden = true; desenhar(); },
+    /* abrirFoto: devolve o endereço da foto enviada pela FSC Digital; só entra se entretanto ninguém mudou de pessoa nem carregou outra */
+    async fotoDe(ref, abrirFoto) {
+      const ainda = () => aniv() && E.aniv.referencia === ref && !E.foto; $('nota-foto').textContent = 'A carregar a foto da FSC Digital…';
+      try { const r = await fetch(await abrirFoto()); if (!r.ok) throw new Error(); const b = await r.blob(); if (ainda()) await carregar(b); }
+      catch { if (ainda()) $('nota-foto').textContent = 'A foto da FSC Digital não abriu. Carrega uma à mão.'; }
+    },
+    aniversario(d) { Object.assign(E.aniv, d); for (const [i, k] of [['nome', 'nome'], ['papel', 'papel'], ['dia', 'data']]) $(i).value = E.aniv[k]; if (E.fotos.aniv) $('tirar').click(); $('nota-foto').textContent = ''; $('erro-nome').hidden = true; desenhar(); },
     async arrancar(e) {
       Agenda.entrar(e.config.agenda);
       E.eu = e.eu; E.banco = {}; E.orientacoes = e.config.orientacoes || ''; E.layout = e.config.layout_aniversario || null; E.planteis = {}; for (const [k, v] of Object.entries(e.config)) if (k.startsWith('plantel:')) E.planteis[k.slice(8)] = v; $('orientacoes').value = E.orientacoes;

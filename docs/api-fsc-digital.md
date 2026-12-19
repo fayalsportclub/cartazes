@@ -6,7 +6,7 @@ Especificação para quem desenvolve a FSC Digital. São três peças independen
 |---|---|---|
 | 1. Botão «Criar cartaz» | Abre a app Cartazes com o jogo preenchido | Um link na página do jogo |
 | 2. Receber cartazes | Cartaz aprovado, com legenda, pronto a publicar | Consultar um endereço e confirmar a publicação |
-| 3. Aniversários | A app Cartazes mostra quem faz anos nos próximos 14 dias | Enviar uma lista por dia |
+| 3. Aniversários | A app Cartazes mostra quem faz anos nos próximos 14 dias, já com a foto | Enviar uma lista por dia e as fotos que a resposta pedir |
 
 ---
 
@@ -109,11 +109,11 @@ Resposta `{ "ok": true }`. Com `409`, o cartaz foi retirado entretanto e **não 
 
 ### `POST /aniversarios`
 
-Enviar a lista uma vez por dia, ou quando um plantel muda. Até 1000 pessoas por pedido.
+Enviar a lista completa **uma vez por dia**. Até 1000 pessoas por pedido.
 
 ```json
 [
-  { "jogadorId": "abc123", "nome": "Maria Silveira", "escalao": "Juvenis", "dia": 14, "mes": 5 },
+  { "jogadorId": "abc123", "nome": "Maria Silveira", "escalao": "Juvenis", "dia": 14, "mes": 5, "autorizaFoto": true },
   { "jogadorId": "def456", "ativo": false }
 ]
 ```
@@ -124,10 +124,49 @@ Enviar a lista uma vez por dia, ou quando um plantel muda. Até 1000 pessoas por
 | `nome` | sim | primeiro e último nome, como deve aparecer no cartaz |
 | `escalao` | recomendado | escalão ou função (`Treinador`, `Diretora`…) |
 | `dia`, `mes` | sim | números |
-| `ativo` | não | `false` retira a pessoa |
+| `autorizaFoto` | não | `true` só se houver autorização para publicar a fotografia nas redes sociais do clube (nos menores, dada pelo encarregado de educação). Sem este campo, vale `false` |
+| `ativo` | não | `false` retira a pessoa e apaga a foto |
 
-**Não enviar** data ou ano de nascimento, contactos, documentos nem fotografias. A maioria são menores e a app não precisa desses dados.
+Resposta:
 
-Resposta: `{ "guardados": 1, "retirados": 1, "erros": [ { "jogadorId": "…", "erro": "dia ou mes inválido" } ] }`. Um erro numa pessoa não impede as outras.
+```json
+{ "guardados": 1, "retirados": 1, "erros": [], "enviarFoto": ["abc123"] }
+```
 
-**Importante:** enviar só pessoas com autorização para publicar nome e fotografia nas redes sociais do clube.
+Um erro numa pessoa não impede as outras: vem em `erros` como `{ "jogadorId": "…", "erro": "dia ou mes inválido" }`.
+
+`enviarFoto` traz quem faz anos nos próximos 14 dias (ou fez nos últimos 3), tem autorização e ainda não tem foto do nosso lado. Para cada um, fazer o pedido seguinte.
+
+### `PUT /aniversarios/{jogadorId}/foto`
+
+A imagem vai **diretamente no corpo** do pedido, sem JSON, base64 nem formulário. O `jogadorId` vai codificado para URL.
+
+```bash
+curl -X PUT "$BASE/aniversarios/abc123/foto" -H "x-api-key: $CHAVE" -H "Content-Type: image/jpeg" --data-binary @foto.jpg
+```
+
+- JPEG, PNG ou WebP, até 8 MB. Enviar o **original**, não a miniatura: o ideal são 1000 píxeis ou mais no lado menor.
+- Resposta `{ "ok": true }`. Repetir o pedido troca a foto.
+
+| Erro | Motivo |
+|---|---|
+| `403` | A pessoa não tem `autorizaFoto: true` |
+| `404` | A pessoa ainda não foi enviada em `POST /aniversarios` |
+| `409` | Não faz anos nos próximos 14 dias: a foto não é guardada |
+| `413`, `415` | Mais de 8 MB, ou não é JPEG, PNG nem WebP |
+
+`DELETE /aniversarios/{jogadorId}/foto` apaga a foto a qualquer momento.
+
+### O ciclo diário
+
+1. `POST /aniversarios` com a lista completa.
+2. Para cada código em `enviarFoto`, `PUT /aniversarios/{jogadorId}/foto`.
+
+Mais nada. Na app Cartazes, quem faz o cartaz toca no nome da pessoa e a foto já lá está. O cartaz só segue depois de alguém o ver e aprovar.
+
+### Dados pessoais
+
+- A maioria são menores. **Não enviar** data ou ano de nascimento, contactos nem documentos.
+- Enviar só pessoas com autorização para publicar o nome. A fotografia precisa também de `autorizaFoto`.
+- As fotos ficam numa pasta privada, só os utilizadores da app as abrem, e são apagadas quando passam 3 dias do aniversário, na primeira utilização ou envio seguinte.
+- Se a autorização for retirada, basta enviar a pessoa sem `autorizaFoto` (ou com `false`): a foto é apagada logo.

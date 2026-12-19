@@ -1,5 +1,5 @@
 // Ligação Cartazes <-> FSC Digital. Dois tipos de acesso, nunca misturados:
-//  1) servidor da FSC Digital, com x-api-key: GET /estado, GET /cartazes, POST /cartazes/{id}/publicado, POST /aniversarios
+//  1) servidor da FSC Digital, com x-api-key: GET /estado, GET /cartazes, POST /cartazes/{id}/publicado, POST /aniversarios, PUT /aniversarios/{jogadorId}/foto
 //  2) utilizadores da app, com a sua sessão: POST / com { acao }
 // Especificação: docs/api-fsc-digital.md
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -7,7 +7,7 @@ import postgres from "npm:postgres@3.4.7";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
-const pasta = sb.storage.from("cartazes");
+const pasta = sb.storage.from("cartazes"), fotos = sb.storage.from("cartazes-fotos");
 
 const CAB = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 class Erro extends Error { constructor(public estado: number, m: string) { super(m); } }
@@ -25,6 +25,19 @@ async function imagens(ids: string[], segundos: number): Promise<Record<string, 
   if (error) throw error;
   return Object.fromEntries(data.filter((d) => d.signedUrl).map((d) => [String(d.path).replace(/\.jpg$/, ""), d.signedUrl]));
 }
+
+// ---------- fotos dos aniversariantes ----------
+// Só existem com autorização e de 14 dias antes até 3 dias depois do aniversário. O nome do ficheiro é um hash do jogadorId.
+const ANTES = 14, DEPOIS = 3, MAX_FOTO = 8 * 1024 * 1024;
+const ficheiro = (ref: string) => hash("foto:" + ref);
+// a.dia/a.mes calha entre hoje - DEPOIS e hoje + ANTES
+const naJanela = () => sql`exists (select 1 from generate_series(${-DEPOIS}::int, ${ANTES}::int) n, lateral (select (now() at time zone 'Atlantic/Azores')::date + n as d) x where extract(month from x.d) = a.mes and extract(day from x.d) = a.dia)`;
+async function apagarFoto(ref: string) {
+  const { error } = await fotos.remove([await ficheiro(ref)]); if (error) throw error;
+  await sql`update cartazes.aniversarios set foto_em = null where referencia = ${ref}`;
+}
+async function limparFotos() { for (const a of await sql`select a.referencia from cartazes.aniversarios a where a.foto_em is not null and not ${naJanela()}`) await apagarFoto(a.referencia); }
+const tipoImagem = (b: Uint8Array) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "image/jpeg" : b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 ? "image/png" : b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50 ? "image/webp" : null;
 
 // ---------- 1) servidor da FSC Digital ----------
 async function externo(req: Request, caminho: string): Promise<Response> {
@@ -62,16 +75,38 @@ async function externo(req: Request, caminho: string): Promise<Response> {
       const ref = String(p?.jogadorId ?? "").trim();
       try {
         if (!ref || ref.length > 80) throw new Erro(400, "jogadorId em falta");
-        if (p.ativo === false) { r.retirados += (await sql`delete from cartazes.aniversarios where referencia = ${ref}`).count; continue; }
+        if (p.ativo === false) { if ((await sql`select 1 from cartazes.aniversarios where referencia = ${ref} and foto_em is not null`).length) await apagarFoto(ref); r.retirados += (await sql`delete from cartazes.aniversarios where referencia = ${ref}`).count; continue; }
         const dia = Number(p.dia), mes = Number(p.mes), max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mes - 1];
         if (!Number.isInteger(dia) || !Number.isInteger(mes) || !max || dia < 1 || dia > max) throw new Erro(400, "dia ou mes inválido");
         const nome = String(p.nome ?? "").trim(), papel = String(p.escalao ?? "").trim().slice(0, 60);
         if (nome.length < 2 || nome.length > 80) throw new Erro(400, "nome inválido");
-        await sql`insert into cartazes.aniversarios (referencia, nome, papel, dia, mes) values (${ref}, ${nome}, ${papel}, ${dia}, ${mes}) on conflict (referencia) do update set nome = excluded.nome, papel = excluded.papel, dia = excluded.dia, mes = excluded.mes, mudado_em = now()`;
+const autoriza = p.autorizaFoto === true;
+        if (!autoriza && (await sql`select 1 from cartazes.aniversarios where referencia = ${ref} and foto_em is not null`).length) await apagarFoto(ref);
+        await sql`insert into cartazes.aniversarios (referencia, nome, papel, dia, mes, autoriza_foto) values (${ref}, ${nome}, ${papel}, ${dia}, ${mes}, ${autoriza}) on conflict (referencia) do update set nome = excluded.nome, papel = excluded.papel, dia = excluded.dia, mes = excluded.mes, autoriza_foto = excluded.autoriza_foto, mudado_em = now()`;
         r.guardados++;
       } catch (e) { if (!(e instanceof Erro)) throw e; r.erros.push({ jogadorId: ref || null, erro: e.message }); }
     }
-    return resp(r);
+    await limparFotos();
+    const falta = await sql`select a.referencia from cartazes.aniversarios a where a.autoriza_foto and a.foto_em is null and ${naJanela()} order by a.referencia`;
+    return resp({ ...r, enviarFoto: falta.map((a) => a.referencia) });
+  }
+  const fot = /^\/aniversarios\/([^/]+)\/foto$/.exec(caminho);
+  if (fot && (req.method === "PUT" || req.method === "DELETE")) {
+    let ref = ""; try { ref = decodeURIComponent(fot[1]); } catch { /* fica vazio */ }
+    const [a] = await sql`select a.autoriza_foto, ${naJanela()} as perto from cartazes.aniversarios a where a.referencia = ${ref}`;
+    if (!a) throw new Erro(404, "Pessoa desconhecida. Envia-a primeiro em POST /aniversarios.");
+    if (req.method === "DELETE") { await apagarFoto(ref); return resp({ ok: true }); }
+    if (!a.autoriza_foto) throw new Erro(403, "Sem autorização para usar a foto (autorizaFoto).");
+    if (!a.perto) throw new Erro(409, "Só se guardam fotos de quem faz anos nos próximos 14 dias.");
+    if (Number(req.headers.get("content-length") ?? 0) > 4 * MAX_FOTO) { await req.body?.cancel(); throw new Erro(413, "A foto tem mais de 8 MB."); } // até aí lê-se tudo, para quem envia receber a resposta
+    const b = new Uint8Array(await req.arrayBuffer()), tipo = tipoImagem(b);
+    if (b.length > MAX_FOTO) throw new Erro(413, "A foto tem mais de 8 MB.");
+    if (!tipo) throw new Erro(415, "A foto tem de ser JPEG, PNG ou WebP, enviada diretamente no corpo do pedido.");
+    const { error } = await fotos.upload(await ficheiro(ref), b, { contentType: tipo, upsert: true });
+    if (error) throw error;
+    const [g] = await sql`update cartazes.aniversarios set foto_em = now() where referencia = ${ref} and autoriza_foto returning 1`;
+    if (!g) { await apagarFoto(ref); throw new Erro(403, "Sem autorização para usar a foto (autorizaFoto)."); }
+    return resp({ ok: true });
   }
   throw new Erro(404, "Endereço desconhecido.");
 }
@@ -133,9 +168,15 @@ const ACOES: Record<string, { admin?: boolean; f: (eu: Obj, c: Obj) => Promise<u
     if (!Array.isArray(j?.jogos) || j.jogos.length > 20) throw new Erro(400, "Dados inválidos.");
     await sql`insert into cartazes.config (chave, valor, por) values ('agenda', ${v}, ${eu.id}) on conflict (chave) do update set valor = excluded.valor, por = excluded.por, em = now()`; return {};
   } },
-  aniversarios: { f: async () => ({ lista: await sql`
+  aniversarios: { f: async () => { await limparFotos(); return { lista: await sql`
     with h as (select (now() at time zone 'Atlantic/Azores')::date as hoje), p as (select hoje + n as d from h, generate_series(0, 14) n)
-    select a.nome, a.papel, a.referencia, to_char(p.d, 'YYYY-MM-DD') as data from p join cartazes.aniversarios a on a.mes = extract(month from p.d) and a.dia = extract(day from p.d) order by p.d, a.nome limit 60` }) },
+    select a.nome, a.papel, a.referencia, a.foto_em is not null as foto, to_char(p.d, 'YYYY-MM-DD') as data from p join cartazes.aniversarios a on a.mes = extract(month from p.d) and a.dia = extract(day from p.d) order by p.d, a.nome limit 60` }; } },
+  aniversario_foto: { f: async (_eu, c) => {
+    const ref = texto(c.referencia, 80, 1), [a] = await sql`select 1 from cartazes.aniversarios a where a.referencia = ${ref} and a.autoriza_foto and a.foto_em is not null and ${naJanela()}`;
+    if (!a) throw new Erro(404, "Não há foto desta pessoa.");
+    const { data, error } = await fotos.createSignedUrl(await ficheiro(ref), 120); if (error) throw error;
+    return { url: data.signedUrl };
+  } },
   ligacao: { admin: true, f: async () => {
     const [k] = await sql`select criada_em, ultimo_uso from cartazes.chaves limit 1`, [n] = await sql`select count(*)::int as n, max(mudado_em) as ultimo from cartazes.aniversarios`;
     return { chave: k ?? null, aniversarios: n.n, aniversarios_em: n.ultimo };

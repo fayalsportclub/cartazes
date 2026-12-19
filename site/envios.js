@@ -93,7 +93,7 @@
   // ---------- próximos aniversários ----------
   async function proximos() {
     const r = await Sessao.ligacao('aniversarios').catch(() => null), l = r?.lista || []; $('proximos').hidden = !l.length; const hoje = new Date(), h = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
-    $('lista-proximos').replaceChildren(...l.map(p => { const t = FSC.data(p.data), b = el('button', { type: 'button' }, el('strong', { textContent: p.nome }), el('span', { textContent: `${p.data === h ? 'Hoje' : `${t.num} ${t.mes.slice(0, 3)}`}${p.papel ? ', ' + p.papel : ''}` })); b.onclick = () => C().aniversario({ nome: p.nome, papel: p.papel, data: p.data, referencia: p.referencia }); return el('li', {}, b); }));
+    $('lista-proximos').replaceChildren(...l.map(p => { const t = FSC.data(p.data), b = el('button', { type: 'button' }, el('strong', { textContent: p.nome }), el('span', { textContent: `${p.data === h ? 'Hoje' : `${t.num} ${t.mes.slice(0, 3)}`}${p.papel ? ', ' + p.papel : ''}${p.foto ? ', com foto' : ''}` })); b.onclick = () => { C().aniversario({ nome: p.nome, papel: p.papel, data: p.data, referencia: p.referencia }); if (p.foto) C().fotoDe(p.referencia, async () => (await Sessao.ligacao('aniversario_foto', { referencia: p.referencia })).url); }; return el('li', {}, b); }));
   }
 
   // ---------- chave ----------
