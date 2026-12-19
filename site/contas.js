@@ -82,7 +82,7 @@
       if (!u.protegido && u.id !== window.Cartazes.eu().id) { const b = el('button', { type: 'button', className: 'leve ' + (u.ativo ? 'apagar' : ''), textContent: u.ativo ? 'Suspender' : 'Reativar' }); b.onclick = async () => { if (await tentar(() => Sessao.pedir('utilizador_ativo', { id: u.id, ativo: !u.ativo }))) { avisar(u.ativo ? `${u.nome} já não entra na app.` : `${u.nome} pode voltar a entrar.`); listar(); } }; a.append(b); }
       li.append(a); return li;
     }));
-    const nome = id => [...FSC.conceitos, ...FSC.aniversarios].find(k => k.id === id)?.nome || id;
+    const nome = id => [...FSC.conceitos, ...FSC.aniversarios, ...FSC.fixos].find(k => k.id === id)?.nome || id;
     $('zona-registo').hidden = !d.registo.length;
     $('registo').replaceChildren(...d.registo.map(r => el('li', {}, el('strong', { textContent: r.tipo === 'jogo' ? r.descricao : 'Aniversário' }), el('span', { textContent: `${nome(r.conceito)}, ${r.formato === 'story' ? 'story' : 'publicação'}` }), el('span', { className: 'dica', textContent: `${r.por}, ${new Date(r.em).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` }))));
   }

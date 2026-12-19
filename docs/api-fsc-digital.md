@@ -86,6 +86,8 @@ Parâmetros opcionais: `jogoId` (só os de um jogo) e `estado=publicado` (os já
 | `formato` | `post` (4:5, para o feed) ou `story` (9:16) |
 | `imagem.url` | JPEG, acessível sem chave durante 24 horas. Serve diretamente à API de publicação da Meta. Não guardar este endereço: pedir um novo quando for preciso |
 
+Cada jogo pode ter vários cartazes: anúncio, onze inicial (`titulo` começa por `Onze inicial:`) e resultado (`Resultado:`), cada um em `post` e em `story`. O onze sai minutos antes do jogo: convém consultar mais vezes na hora anterior ao início.
+
 As imagens são apagadas 90 dias depois de criadas.
 
 **Consultar** de 15 em 15 minutos, ou quando alguém abre a página de publicação.

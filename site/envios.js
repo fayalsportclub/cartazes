@@ -31,29 +31,41 @@
   function legenda(a) {
     const t = FSC.data(a.dados.data, a.dados.hora), d = a.dados;
     if (a.tipo === 'aniversario') return `Parabéns, ${d.nome}! 💚\n\n${a.frase}\n\n#FayalSportClub #CrerEQuerer`;
-    return `${a.frase}\n\n${/basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽'} ${d.casa ? `Fayal SC × ${d.adversario}` : `${d.adversario} × Fayal SC`}\n🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}\n📅 ${FSC.Cap(t.longa)}, ${t.hora}\n📍 ${d.campo}\n\n#FayalSportClub #CrerEQuerer`;
+    const bola = /basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽', prova = `🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}`, fim = '\n\n#FayalSportClub #CrerEQuerer';
+    if (a.conceito === 'resultado') { // sempre o mesmo texto, ganhe quem ganhar
+      const n = +d.golos, m = +d.golosAdv, g = FSC.seniores(d) && d.marcadores?.trim();
+      return `Resultado final\n\n${bola} ${d.casa ? `Fayal SC ${n}–${m} ${d.adversario}` : `${d.adversario} ${m}–${n} Fayal SC`}${d.nota?.trim() ? `\n${d.nota.trim()}` : ''}${g ? `\nMarcadores do Fayal: ${g}` : ''}\n${prova}\n📅 ${FSC.Cap(t.longa)}\n📍 ${d.campo}${fim}`;
+    }
+    return `${a.conceito === 'onze' ? 'O nosso onze inicial.' : a.frase}\n\n${/basquet/i.test(d.escalao) ? '🏀' : /v[oó]lei/i.test(d.escalao) ? '🏐' : '⚽'} ${d.casa ? `Fayal SC × ${d.adversario}` : `${d.adversario} × Fayal SC`}\n🏆 ${[d.escalao, d.competicao].filter(Boolean).join(', ')}\n📅 ${FSC.Cap(t.longa)}, ${t.hora}\n📍 ${d.campo}\n\n#FayalSportClub #CrerEQuerer`;
   }
-  let atual = null;
+  let atual = null; const feitos = new Set(), escolhidos = () => [...document.querySelectorAll('[name=env-formato]:checked')].map(x => x.value);
+  document.querySelectorAll('[name=env-formato]').forEach(x => x.onchange = () => $('enviar-ok').disabled = !escolhidos().length);
   $('enviar').onclick = () => {
     atual = C().atual(); if (!atual) return;
-    const c = $('enviar-previa'); C().pintar(c, atual, .5); $('legenda').value = legenda(atual); $('enviar-erro').textContent = ''; $('sem-foto').hidden = !!atual.foto;
+    const c = $('enviar-previa'); C().pintar(c, atual, .5); feitos.clear(); document.querySelectorAll('[name=env-formato]').forEach(x => { x.checked = true; x.disabled = false; }); $('enviar-ok').disabled = false; $('legenda').value = legenda(atual); $('enviar-erro').textContent = ''; $('sem-foto').hidden = !!atual.foto || C().semFoto(atual.conceito);
     $('enviar-nota').textContent = admin() ? 'O cartaz fica disponível na FSC Digital, que o publica nas redes sociais do clube.' : 'Um administrador aprova o cartaz antes de seguir para a FSC Digital.';
     $('enviar-ok').textContent = admin() ? 'Enviar para a FSC Digital' : 'Enviar para aprovação'; caixa.showModal();
   };
   $('enviar-nao').onclick = () => caixa.close();
   $('enviar-ok').onclick = async () => {
     const b = $('enviar-ok'), a = atual, rot = b.textContent, d = a.dados; b.disabled = true; b.textContent = 'A enviar…'; $('enviar-erro').textContent = '';
+    const l = escolhidos();
     try {
-      const c = document.createElement('canvas'); C().pintar(c, a, 4 / 3);
-      const img = await new Promise((r, x) => c.toBlob(v => v ? r(v) : x(new Error('Não foi possível criar a imagem.')), 'image/jpeg', .93)); c.width = c.height = 0;
-      const jogo = a.tipo === 'jogo', t = FSC.data(d.data, d.hora);
-      const e = await Sessao.ligacao('envio_criar', { tipo: a.tipo, conceito: a.conceito, formato: a.formato, data: d.data, referencia: d.referencia || '', legenda: $('legenda').value.slice(0, 2200),
-        titulo: jogo ? (d.casa ? `Fayal SC × ${d.adversario}` : `${d.adversario} × Fayal SC`) : `Aniversário de ${d.nome}`,
-        dados: jogo ? { escalao: d.escalao, prova: d.competicao, adversario: d.adversario, hora: d.hora, campo: d.campo, emCasa: d.casa } : {} });
-      await Sessao.carregar(e.caminho, e.token, img);
-      const r = await Sessao.ligacao('envio_concluir', { id: e.id }); C().usado(a);
-      caixa.close(); avisar(r.estado === 'pronto' ? 'Cartaz enviado para a FSC Digital.' : 'Cartaz enviado. Falta um administrador aprovar.');
-    } catch (e) { if (e.estado === 401) caixa.close(); $('enviar-erro').textContent = e.message; }
+      let estado = '';
+      for (const formato of l.filter(f => !feitos.has(f))) {
+        const c = document.createElement('canvas'); C().pintar(c, { ...a, formato }, 4 / 3);
+        const img = await new Promise((r, x) => c.toBlob(v => v ? r(v) : x(new Error('Não foi possível criar a imagem.')), 'image/jpeg', .93)); c.width = c.height = 0;
+        const jogo = a.tipo === 'jogo', tipo = a.conceito === 'onze' ? 'Onze inicial: ' : '', equipas = d.casa ? ['Fayal SC', d.adversario] : [d.adversario, 'Fayal SC'];
+        const e = await Sessao.ligacao('envio_criar', { tipo: a.tipo, conceito: a.conceito, formato, data: d.data, referencia: d.referencia || '', legenda: $('legenda').value.slice(0, 2200),
+          titulo: !jogo ? `Aniversário de ${d.nome}` : a.conceito === 'resultado' ? `Resultado: ${equipas[0]} ${+(d.casa ? d.golos : d.golosAdv)}–${+(d.casa ? d.golosAdv : d.golos)} ${equipas[1]}` : tipo + equipas.join(' × '),
+          dados: jogo ? { escalao: d.escalao, prova: d.competicao, adversario: d.adversario, hora: d.hora, campo: d.campo, emCasa: d.casa } : {} });
+        await Sessao.carregar(e.caminho, e.token, img);
+        estado = (await Sessao.ligacao('envio_concluir', { id: e.id })).estado; feitos.add(formato); C().usado({ ...a, formato });
+        const x = document.querySelector(`[name=env-formato][value=${formato}]`); x.disabled = true; // já seguiu: não se repete se o outro falhar
+      }
+      const n = l.length > 1 ? 'Os dois formatos foram enviados' : 'Cartaz enviado';
+      caixa.close(); avisar(estado === 'pronto' ? `${n} para a FSC Digital.` : `${n}. Falta um administrador aprovar.`);
+    } catch (e) { if (e.estado === 401) caixa.close(); $('enviar-erro').textContent = feitos.size ? `${e.message} Um dos formatos já seguiu; o botão envia só o que falta.` : e.message; }
     b.disabled = false; b.textContent = rot;
   };
 
@@ -97,5 +109,5 @@
   $('copiar-chave').onclick = async () => { try { await navigator.clipboard.writeText($('chave').value); $('copiar-chave').textContent = 'Copiada'; } catch { $('chave').select(); avisar('Copia a chave selecionada.'); } };
   $('ir-utilizadores').addEventListener('click', () => { $('caixa-chave').hidden = true; $('chave').value = ''; $('copiar-chave').textContent = 'Copiar'; ligacao(); });
 
-  window.Envios = { entrar() { lerLink(); proximos(); if (admin()) enviados(true); } };
+  window.Envios = { legenda, entrar() { lerLink(); proximos(); if (admin()) enviados(true); } };
 }

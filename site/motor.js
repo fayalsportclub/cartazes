@@ -4,7 +4,7 @@
 (function () {
   const COR = { verde: '#00794f', fundo: '#004a32', folha: '#009a63', claro: '#dff1e8', branco: '#ffffff', ouro: '#fdb913', rubro: '#d9272e' };
   const FONTE = { xc: 'FSC Cond', xp: 'FSC Larga', tx: 'FSC Texto', bd: 'FSC Forte', mono: 'FSC Mono', monob: 'FSC Mono Forte' };
-  const conceitos = [], aniversarios = [];
+  const conceitos = [], aniversarios = [], fixos = [];
   const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -159,6 +159,7 @@
 
   window.FSC = {
     COR, fonte, txt, par, quebrar, caixa, rodar, sombra, semSombra, foto, simbolo, prepararSimbolo, codigoBarras, data, Cap, campoCurto, frases, render,
+    seniores: d => escalao(d).startsWith('Seniores'), fixos, fixo: k => fixos.push({ ...k, fixo: true }),
     conceitos, aniversarios, aniversario: k => aniversarios.push(k), conceito: k => conceitos.push(k)
   };
 })();

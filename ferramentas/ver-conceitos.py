@@ -26,7 +26,7 @@ open(T + '/v.html', 'w').write(html)
 JS = '''async([ids,fmt,ex,esc,dd])=>{const L=async u=>{const i=new Image();i.src=u;await i.decode();return i};
 const s=FSC.prepararSimbolo(await L('site/img/simbolo.png')),F={f:{img:await L('foto.jpg'),x:.45,y:.25,zoom:1},r:{img:await L('recorte.png'),x:.5,y:.3,zoom:1,recorte:true},n:null};
 await Promise.all(['Cond','Larga','Texto','Forte','Mono','Mono Forte'].map(x=>document.fonts.load(`40px "FSC ${x}"`,'aéç')));
-for(const k of ids==='todos'?FSC.conceitos:ids.split(',').map(i=>FSC.conceitos.find(k=>k.id===i)))for(const t of ex.split(',')){const c=document.createElement('canvas');
+for(const k of ids==='todos'?FSC.conceitos:ids.split(',').map(i=>[...FSC.conceitos,...FSC.fixos,...FSC.aniversarios].find(k=>k.id===i)))for(const t of ex.split(',')){const c=document.createElement('canvas');
 const d={escalao:'Juvenis',casa:!k.soPico,adversario:k.soPico?'FC da Madalena':'FC Flamengos',competicao:'Campeonato AFH',data:'2027-01-10',hora:'15:00',campo:k.soPico?'Municipal da Madalena':'Estádio da Alagoa',...dd};
 FSC.render(c,k,{dados:d,foto:F[t[1]],simbolo:s,variante:+t[0],frase:FSC.frases(k,d)[+(t[2]||0)],formato:fmt,escala:esc});document.getElementById('z').append(c)}}'''
 class Q(http.server.SimpleHTTPRequestHandler):
